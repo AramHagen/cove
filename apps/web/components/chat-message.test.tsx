@@ -44,6 +44,25 @@ describe('ChatMessage', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
+  it('keeps hover-only actions reachable by keyboard and screen readers', () => {
+    render(
+      <ChatMessage
+        author="ai"
+        actions={<button type="button">Copy</button>}
+        actionsOnHover
+      >
+        How can I help?
+      </ChatMessage>,
+    );
+
+    // Hidden by opacity only, so the button stays in the tab order and the
+    // accessibility tree; it appears when it gets focus.
+    const copy = screen.getByRole('button', { name: 'Copy' });
+    expect(copy.closest('[data-slot=message-footer]')).toHaveAttribute(
+      'data-on-hover',
+    );
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = render(
       <ChatMessage author="ai">How can I help?</ChatMessage>,

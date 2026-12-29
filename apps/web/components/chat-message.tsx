@@ -14,6 +14,12 @@ interface ChatMessageProps {
   children: ReactNode;
   /** Shown under the bubble, such as feedback and copy buttons. */
   actions?: ReactNode;
+  /**
+   * Hide the actions until the message is hovered or one of them has keyboard
+   * focus. Used for every AI reply except the latest. Touch screens, which
+   * can't hover, always show them.
+   */
+  actionsOnHover?: boolean;
 }
 
 // Which side a bubble is on doesn't reach screen readers, so each message
@@ -28,6 +34,7 @@ export function ChatMessage({
   author,
   children,
   actions,
+  actionsOnHover = false,
 }: Readonly<ChatMessageProps>) {
   const isAi = author === 'ai';
 
@@ -43,7 +50,18 @@ export function ChatMessage({
           <span className="sr-only">{AUTHOR_LABELS[author]} </span>
           {children}
         </MessageBubble>
-        {actions && <MessageFooter>{actions}</MessageFooter>}
+        {actions && (
+          <MessageFooter
+            data-on-hover={actionsOnHover || undefined}
+            className={
+              actionsOnHover
+                ? 'opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'
+                : undefined
+            }
+          >
+            {actions}
+          </MessageFooter>
+        )}
       </MessageContent>
     </Message>
   );
