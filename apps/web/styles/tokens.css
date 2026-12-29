@@ -1,0 +1,121 @@
+/*
+ * Color tokens from the "Color" variables in the Cove Design System Figma file.
+ * Neutral and status colors depend on the theme only. Accent colors depend on
+ * the theme and the accent, one block per Figma mode.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f4f2ee;
+  --surface: #ffffff;
+  --surface-alt: #ece7df;
+  --border: #ddd6c9;
+  --border-strong: #8b968f;
+  --text: #1d2a28;
+  --text-muted: #5b6a67;
+  --text-faint: #8b968f;
+  --warn: #b5680a;
+  --warn-soft: #f8e9d3;
+  --good: #2f7d4f;
+  --danger: #a33d3d;
+  --bubble-ai: #ffffff;
+  --bubble-user-text: #f3fbf8;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #141b1a;
+  --surface: #1b2423;
+  --surface-alt: #222b29;
+  --border: #30403c;
+  --border-strong: #72837d;
+  --text: #eef4f1;
+  --text-muted: #a9b8b3;
+  --text-faint: #72837d;
+  --warn: #e0a84a;
+  --warn-soft: #3a2e18;
+  --good: #58b37e;
+  --danger: #d98080;
+  --bubble-ai: #1b2423;
+  --bubble-user-text: #eafbf6;
+}
+
+:root,
+[data-theme='light'][data-accent='teal'] {
+  --accent: #0f6e63;
+  --accent-strong: #0a4f47;
+  --accent-soft: #ddf0ea;
+  --accent-contrast: #eafbf6;
+  --bubble-user: #0f6e63;
+}
+
+[data-theme='light'][data-accent='indigo'] {
+  --accent: #4338ca;
+  --accent-strong: #312a91;
+  --accent-soft: #e3e0fb;
+  --accent-contrast: #f5f3ff;
+  --bubble-user: #4338ca;
+}
+
+[data-theme='light'][data-accent='rose'] {
+  --accent: #be185d;
+  --accent-strong: #831843;
+  --accent-soft: #fbe4ef;
+  --accent-contrast: #fff0f6;
+  --bubble-user: #be185d;
+}
+
+[data-theme='light'][data-accent='blue'] {
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --accent-contrast: #eff6ff;
+  --bubble-user: #2563eb;
+}
+
+[data-theme='dark'][data-accent='teal'] {
+  --accent: #3fb79f;
+  --accent-strong: #6fd3bc;
+  --accent-soft: #1d3833;
+  --accent-contrast: #0e221d;
+  --bubble-user: #2d6459;
+}
+
+[data-theme='dark'][data-accent='indigo'] {
+  --accent: #8b85f1;
+  --accent-strong: #aca7fb;
+  --accent-soft: #2a2763;
+  --accent-contrast: #161433;
+  --bubble-user: #433c9c;
+}
+
+[data-theme='dark'][data-accent='rose'] {
+  --accent: #f472b6;
+  --accent-strong: #fbb6ce;
+  --accent-soft: #3a1829;
+  --accent-contrast: #2a0f1c;
+  --bubble-user: #8a3a62;
+}
+
+[data-theme='dark'][data-accent='blue'] {
+  --accent: #60a5fa;
+  --accent-strong: #93c5fd;
+  --accent-soft: #1e2a44;
+  --accent-contrast: #0b1220;
+  --bubble-user: #2f4f8f;
+}
+
+/*
+ * Accent swatches in the Appearance menu. Each one shows its own accent, so
+ * they don't change with the active accent or theme (Figma's
+ * "<accent>/accent-light" colors).
+ */
+:root {
+  --swatch-teal: #0f6e63;
+  --swatch-indigo: #4338ca;
+  --swatch-rose: #be185d;
+  --swatch-blue: #2563eb;
+}

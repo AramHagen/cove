@@ -1,26 +1,102 @@
 @import 'tailwindcss';
+@import '../styles/tokens.css';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
+/*
+ * Tailwind's default colors, radii and text sizes are removed, so only design
+ * tokens produce classes. Figma's spacing and icon sizes are multiples of 4px
+ * and match Tailwind's numeric scale (sm 12px is p-3, icon/md 20px is size-5).
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-good: var(--good);
+  --color-danger: var(--danger);
+  --color-bubble-ai: var(--bubble-ai);
+  --color-bubble-user-text: var(--bubble-user-text);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-bubble-user: var(--bubble-user);
+  --color-swatch-teal: var(--swatch-teal);
+  --color-swatch-indigo: var(--swatch-indigo);
+  --color-swatch-rose: var(--swatch-rose);
+  --color-swatch-blue: var(--swatch-blue);
+
+  --font-serif: var(--font-source-serif);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-plex-mono);
+
+  --radius-*: initial;
+  --radius-sm: 7px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-default:
+    0 1px 2px rgb(20 30 28 / 6%), 0 8px 24px -12px rgb(20 30 28 / 18%);
+  --shadow-focus: 0 0 0 3px rgb(15 110 99 / 35%);
+
+  /* Sizes are in rem so they follow the reader's browser font size. */
+  --text-*: initial;
+  --text-display-h1: 1.875rem;
+  --text-display-h1--line-height: 2.1875rem;
+  --text-display-h1--font-weight: 700;
+  --text-display-h2: 1.25rem;
+  --text-display-h2--line-height: 1.625rem;
+  --text-display-h2--font-weight: 600;
+  --text-display-h3: 1.0625rem;
+  --text-display-h3--line-height: 1.375rem;
+  --text-display-h3--font-weight: 600;
+  --text-body-base: 0.9375rem;
+  --text-body-base--line-height: 1.4375rem;
+  --text-body-base--font-weight: 400;
+  --text-body-small: 0.875rem;
+  --text-body-small--line-height: 1.375rem;
+  --text-body-small--font-weight: 400;
+  --text-body-xsmall: 0.8125rem;
+  --text-body-xsmall--line-height: 1.125rem;
+  --text-body-xsmall--font-weight: 400;
+  --text-label-button: 0.875rem;
+  --text-label-button--line-height: 1.25rem;
+  --text-label-button--font-weight: 500;
+  --text-label-medium: 0.8125rem;
+  --text-label-medium--line-height: 1rem;
+  --text-label-medium--font-weight: 500;
+  --text-label-small: 0.75rem;
+  --text-label-small--line-height: 1rem;
+  --text-label-small--font-weight: 600;
+  --text-label-avatar: 0.75rem;
+  --text-label-avatar--line-height: 1rem;
+  --text-label-avatar--font-weight: 700;
+  --text-label-tiny: 0.625rem;
+  --text-label-tiny--line-height: 0.75rem;
+  --text-label-tiny--font-weight: 700;
+  --text-label-tiny--letter-spacing: 0.03em;
+  --text-code-base: 0.78125rem;
+  --text-code-base--line-height: 1.125rem;
+  --text-code-base--font-weight: 400;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    @apply bg-bg font-sans text-body-base text-text;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
