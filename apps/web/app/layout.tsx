@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, Inter, Source_Serif_4 } from 'next/font/google';
+import { StoreProvider } from '@/components/store-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { accentScript, DEFAULT_ACCENT } from '@/lib/accent';
 import './globals.css';
@@ -36,7 +37,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     >
       <body className="flex min-h-full flex-col">
         <script dangerouslySetInnerHTML={{ __html: accentScript }} />
-        <ThemeProvider>{children}</ThemeProvider>
+        <StoreProvider>
+          <ThemeProvider>{children}</ThemeProvider>
+        </StoreProvider>
       </body>
     </html>
   );

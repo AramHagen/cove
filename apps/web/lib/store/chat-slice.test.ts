@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import {
+  chatSlice,
+  draftChanged,
+  draftCleared,
+  NEW_CONVERSATION,
+  selectDraft,
+  selectSidebarCollapsed,
+  sidebarToggled,
+} from './chat-slice';
+import { makeStore } from './store';
+
+const reduce = chatSlice.reducer;
+
+describe('chatSlice', () => {
+  it('keeps a separate draft per conversation', () => {
+    let state = reduce(undefined, draftChanged({ key: 'c1', text: 'Hello' }));
+    state = reduce(state, draftChanged({ key: NEW_CONVERSATION, text: 'Hi' }));
+
+    expect(state.drafts).toEqual({ c1: 'Hello', [NEW_CONVERSATION]: 'Hi' });
+  });
+
+  it('clears one draft and leaves the others', () => {
+    let state = reduce(undefined, draftChanged({ key: 'c1', text: 'Hello' }));
+    state = reduce(state, draftChanged({ key: 'c2', text: 'Other' }));
+    state = reduce(state, draftCleared('c1'));
+
+    expect(state.drafts).toEqual({ c2: 'Other' });
+  });
+
+  it('toggles the sidebar', () => {
+    const state = reduce(undefined, sidebarToggled());
+
+    expect(state.sidebarCollapsed).toBe(true);
+    expect(reduce(state, sidebarToggled()).sidebarCollapsed).toBe(false);
+  });
+
+  it('is part of the store, with an empty draft by default', () => {
+    const store = makeStore();
+    store.dispatch(draftChanged({ key: 'c1', text: 'Hello' }));
+
+    expect(selectDraft(store.getState(), 'c1')).toBe('Hello');
+    expect(selectDraft(store.getState(), 'c2')).toBe('');
+    expect(selectSidebarCollapsed(store.getState())).toBe(false);
+  });
+});
