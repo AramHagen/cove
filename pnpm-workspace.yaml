@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# esbuild (via tsx) works without its install script, so keep it blocked.
+allowBuilds:
+  esbuild: false
