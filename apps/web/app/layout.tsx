@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, Inter, Source_Serif_4 } from 'next/font/google';
+import { ThemeProvider } from '@/components/theme-provider';
+import { accentScript, DEFAULT_ACCENT } from '@/lib/accent';
 import './globals.css';
 
 const sourceSerif = Source_Serif_4({
@@ -27,9 +29,15 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
+      data-accent={DEFAULT_ACCENT}
       className={`${sourceSerif.variable} ${inter.variable} ${plexMono.variable} h-full antialiased`}
+      // Scripts set the saved theme and accent before React hydrates.
+      suppressHydrationWarning
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <script dangerouslySetInnerHTML={{ __html: accentScript }} />
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }
