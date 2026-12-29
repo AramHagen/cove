@@ -1,0 +1,106 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+// These run against the mock API (NEXT_PUBLIC_USE_MOCK_DATA in the build).
+
+test('starts a conversation and shows the reply', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('link', { name: 'New conversation' }),
+  ).toHaveAttribute('aria-current', 'page');
+
+  await page
+    .getByRole('textbox', { name: 'Describe what you need help with' })
+    .fill('My card was charged twice this month');
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(/\/c\/conversation-/);
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'My card was charged twice this month',
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('Thanks for the details')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /My card was charged twice/ }),
+  ).toHaveAttribute('aria-current', 'page');
+});
+
+test('starts a conversation from a topic', async ({ page }) => {
+  await page.goto('/');
+
+  await page.getByRole('button', { name: 'Billing & refunds' }).click();
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Billing & refunds' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("I've pulled up your recent invoices"),
+  ).toBeVisible();
+});
+
+test('never moves a reader who scrolled up while a reply arrives', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto('/c/duplicate-charge');
+  const messages = page.getByRole('region', { name: 'Messages' });
+  await expect(
+    messages.getByText('escalating this to a specialist'),
+  ).toBeVisible();
+  const reply = page.getByRole('textbox', { name: 'Reply' });
+
+  // Add enough messages that the thread scrolls.
+  for (const text of ['Thanks.', 'One more question about the refund.']) {
+    await reply.fill(text);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+  }
+
+  await reply.fill('And the invoice?');
+  await page.keyboard.press('Enter');
+  await messages.hover();
+  await page.mouse.wheel(0, -2000);
+
+  const jump = page.getByRole('button', { name: /Scroll to latest message/ });
+  await expect(jump).toHaveAccessibleName(
+    'Reply in progress. Scroll to latest message',
+  );
+  const scrollTop = () => messages.evaluate((el) => el.scrollTop);
+  // Wait for the wheel scroll to finish before noting where the reader is.
+  let readingAt = -1;
+  await expect
+    .poll(async () => {
+      const previous = readingAt;
+      readingAt = await scrollTop();
+      return readingAt === previous;
+    })
+    .toBe(true);
+
+  // The reply arrives without moving the reader; the spinner becomes an arrow.
+  await expect(jump).toHaveAccessibleName('Scroll to latest message');
+  expect(await scrollTop()).toBe(readingAt);
+
+  await jump.click();
+  await expect(messages.getByText('And the invoice?')).toBeInViewport();
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const path of ['/', '/c/duplicate-charge']) {
+    test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(path);
+      await expect(
+        page.getByRole('link', { name: /Duplicate charge/ }),
+      ).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+      const { violations } = await new AxeBuilder({ page }).analyze();
+
+      expect(violations).toEqual([]);
+    });
+  }
+}
