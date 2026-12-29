@@ -107,3 +107,15 @@
   --accent-contrast: #0b1220;
   --bubble-user: #2f4f8f;
 }
+
+/*
+ * Accent swatches in the Appearance menu. Each one shows its own accent, so
+ * they don't change with the active accent or theme (Figma's
+ * "<accent>/accent-light" colors).
+ */
+:root {
+  --swatch-teal: #0f6e63;
+  --swatch-indigo: #4338ca;
+  --swatch-rose: #be185d;
+  --swatch-blue: #2563eb;
+}

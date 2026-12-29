@@ -9,15 +9,15 @@ test('keeps the chosen theme and accent after a reload', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/design-tokens');
-  await page.getByRole('radio', { name: 'dark' }).check();
-  await page.getByRole('radio', { name: 'rose' }).check();
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await page.getByRole('radio', { name: 'Rose' }).click();
   await page.reload();
 
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-theme', 'dark');
   await expect(html).toHaveAttribute('data-accent', 'rose');
-  await expect(page.getByRole('radio', { name: 'dark' })).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'rose' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Rose' })).toBeChecked();
   expect(errors).toEqual([]);
 });
 

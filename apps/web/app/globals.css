@@ -31,6 +31,10 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-contrast: var(--accent-contrast);
   --color-bubble-user: var(--bubble-user);
+  --color-swatch-teal: var(--swatch-teal);
+  --color-swatch-indigo: var(--swatch-indigo);
+  --color-swatch-rose: var(--swatch-rose);
+  --color-swatch-blue: var(--swatch-blue);
 
   --font-serif: var(--font-source-serif);
   --font-sans: var(--font-inter);

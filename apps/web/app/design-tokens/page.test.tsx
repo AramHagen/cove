@@ -6,8 +6,10 @@ describe('DesignTokensPage', () => {
   it('has controls for the theme and accent', () => {
     render(<DesignTokensPage />);
 
-    expect(screen.getByRole('group', { name: 'Theme' })).toBeVisible();
-    expect(screen.getByRole('group', { name: 'Accent' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
+    expect(
+      screen.getByRole('radiogroup', { name: 'Accent color' }),
+    ).toBeVisible();
   });
 
   it('shows a palette for every theme and accent', () => {

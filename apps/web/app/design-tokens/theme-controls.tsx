@@ -1,6 +1,6 @@
 'use client';
 
-import { ThemeSwitcher } from '@/components/theme-switcher';
+import { AppearanceMenu } from '@/components/appearance-menu';
 import { THEME_MODES, useTheme } from '@/hooks/use-theme';
 import { ACCENTS } from '@/lib/accent';
 
@@ -8,7 +8,7 @@ export function ThemeControls() {
   const { mode, setMode, accent, setAccent } = useTheme();
 
   return (
-    <ThemeSwitcher
+    <AppearanceMenu
       modes={THEME_MODES}
       mode={mode}
       onModeChange={setMode}
