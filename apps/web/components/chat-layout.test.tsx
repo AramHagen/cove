@@ -1,0 +1,150 @@
+import {
+  type Conversation,
+  ConversationStatus,
+  ConversationTopic,
+} from '@cove/shared-types';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { findA11yViolations } from '@/test/a11y';
+import { AppHeader } from './app-header';
+import {
+  ConversationHeader,
+  describeConversation,
+} from './conversation-header';
+import { ConversationList } from './conversation-list';
+import { Sidebar } from './sidebar';
+
+const conversation = (overrides: Partial<Conversation>): Conversation => ({
+  id: 'c1',
+  title: 'Duplicate charge on March invoice',
+  topic: ConversationTopic.Billing,
+  status: ConversationStatus.Escalated,
+  pinned: false,
+  preview: 'My invoice shows a duplicate charge.',
+  updatedAt: '2026-12-29T10:00:00.000Z',
+  ...overrides,
+});
+
+const pinned = [conversation({ id: 'c1', pinned: true })];
+const recent = [
+  conversation({
+    id: 'c2',
+    title: 'Exporting chats',
+    status: ConversationStatus.Open,
+  }),
+  conversation({
+    id: 'c3',
+    title: 'Billing cycle',
+    status: ConversationStatus.Resolved,
+  }),
+];
+
+function renderSidebar(collapsed = false, currentId?: string) {
+  return render(
+    <Sidebar collapsed={collapsed} onNewConversation={!currentId}>
+      <ConversationList
+        pinned={pinned}
+        recent={recent}
+        currentId={currentId}
+        hrefFor={({ id }) => `/c/${id}`}
+      />
+    </Sidebar>,
+  );
+}
+
+describe('Sidebar and ConversationList', () => {
+  it('lists pinned and recent conversations as links to their threads', () => {
+    renderSidebar();
+
+    const pinnedList = screen.getByRole('region', { name: 'Pinned' });
+    expect(within(pinnedList).getByRole('link')).toHaveAttribute(
+      'href',
+      '/c/c1',
+    );
+    expect(
+      within(screen.getByRole('region', { name: 'Recent' })).getAllByRole(
+        'link',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('marks the open conversation, or New conversation when none is open', () => {
+    const { unmount } = renderSidebar(false, 'c2');
+    expect(
+      screen.getByRole('link', { name: /Exporting chats/ }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      screen.getByRole('link', { name: 'New conversation' }),
+    ).not.toHaveAttribute('aria-current');
+    unmount();
+
+    renderSidebar();
+    expect(
+      screen.getByRole('link', { name: 'New conversation' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows only New conversation when collapsed', () => {
+    renderSidebar(true);
+
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(
+      screen.getByRole('link', { name: 'New conversation' }),
+    ).toBeVisible();
+  });
+
+  it('has no accessibility violations', async () => {
+    const { container } = renderSidebar(false, 'c1');
+
+    expect(await findA11yViolations(container)).toEqual([]);
+  });
+});
+
+describe('AppHeader', () => {
+  it('toggles the sidebar and says whether it is open', async () => {
+    const onToggleSidebar = vi.fn();
+    render(
+      <AppHeader sidebarCollapsed={false} onToggleSidebar={onToggleSidebar} />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Sidebar' });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', 'sidebar');
+    await userEvent.click(toggle);
+
+    expect(onToggleSidebar).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ConversationHeader', () => {
+  it('titles the page with the conversation and says where it stands', () => {
+    render(<ConversationHeader conversation={conversation({})} />);
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Duplicate charge on March invoice',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Billing · Escalated to our billing team'),
+    ).toBeVisible();
+    expect(screen.getByText('Escalated')).toBeVisible();
+  });
+
+  it('describes each status', () => {
+    const describe = (
+      status: ConversationStatus,
+      topic = ConversationTopic.Account,
+    ) => describeConversation({ status, topic });
+
+    expect(describe(ConversationStatus.Open)).toBe(
+      'Account · Cove AI is helping',
+    );
+    expect(describe(ConversationStatus.Escalated)).toBe(
+      'Account · Escalated to our support team',
+    );
+    expect(describe(ConversationStatus.Resolved)).toBe('Account · Resolved');
+  });
+});
