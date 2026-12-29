@@ -34,6 +34,8 @@ interface NewConversationProps {
   onTopic: (topic: ConversationTopic) => void;
   /** True while a conversation is being started. */
   busy?: boolean;
+  /** Popular articles, shown under the topics. */
+  articles?: ReactNode;
 }
 
 /** Figma "App — New conversation": a greeting, the composer and topics. */
@@ -42,6 +44,7 @@ export function NewConversation({
   composer,
   onTopic,
   busy = false,
+  articles,
 }: Readonly<NewConversationProps>) {
   return (
     <div className="flex flex-1 items-center justify-center overflow-y-auto p-12">
@@ -69,6 +72,20 @@ export function NewConversation({
             </li>
           ))}
         </ul>
+        {articles && (
+          <section
+            aria-labelledby="popular-articles"
+            className="flex w-full flex-col gap-3 pt-6"
+          >
+            <h2
+              id="popular-articles"
+              className="text-label-tiny text-text-muted uppercase"
+            >
+              Popular articles
+            </h2>
+            {articles}
+          </section>
+        )}
       </div>
     </div>
   );

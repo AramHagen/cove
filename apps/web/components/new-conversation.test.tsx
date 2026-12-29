@@ -38,6 +38,20 @@ describe('NewConversation', () => {
       expect(topic).toBeDisabled();
   });
 
+  it('shows popular articles under the topics when given', () => {
+    render(
+      <NewConversation
+        composer={null}
+        onTopic={vi.fn()}
+        articles={<p>Article cards</p>}
+      />,
+    );
+
+    expect(
+      screen.getByRole('region', { name: 'Popular articles' }),
+    ).toHaveTextContent('Article cards');
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = render(
       <NewConversation composer={<p>composer</p>} onTopic={vi.fn()} />,
