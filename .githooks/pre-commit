@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lint, typecheck and test must pass before every commit.
+set -e
+if [ -x .githooks/local/pre-commit ]; then .githooks/local/pre-commit "$@"; fi
+pnpm check

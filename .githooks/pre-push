@@ -1,0 +1,6 @@
+#!/bin/sh
+# Re-run every check and make sure the project builds before pushing.
+set -e
+if [ -x .githooks/local/pre-push ]; then .githooks/local/pre-push "$@"; fi
+pnpm check
+pnpm build
