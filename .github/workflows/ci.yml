@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Sonar needs the full history to tell new code from old.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -34,3 +37,13 @@ jobs:
         with:
           name: playwright-report
           path: apps/web/playwright-report
+      # Skipped until the SONAR_PROJECT_KEY repository variable is set.
+      - name: SonarQube Cloud
+        if: vars.SONAR_PROJECT_KEY != ''
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
