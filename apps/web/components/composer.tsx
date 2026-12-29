@@ -80,7 +80,7 @@ export function Composer({
           onClick={onAttach}
         />
       </div>
-      <div className="absolute right-4.25 bottom-1.25 flex items-center gap-1.5">
+      <div className="absolute right-1.25 bottom-1.25 flex items-center gap-1.5">
         <IconButton
           label="Voice input"
           icon={<Mic />}
