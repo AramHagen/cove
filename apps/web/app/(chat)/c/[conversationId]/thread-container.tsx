@@ -8,6 +8,7 @@ import { ConversationHeader } from '@/components/conversation-header';
 import { useComposer } from '@/hooks/use-composer';
 import { useConversation } from '@/hooks/use-conversation';
 import { useVoiceInput } from '@/hooks/use-voice-input';
+import { KnowledgeBaseContainer } from '../../knowledge-base-container';
 
 /** One conversation: header, messages and composer, wired to the store. */
 export function ThreadContainer({
@@ -54,30 +55,33 @@ export function ThreadContainer({
   };
 
   return (
-    <>
-      {conversation && <title>{`${conversation.title} | Cove`}</title>}
-      {conversation && <ConversationHeader conversation={conversation} />}
-      <div className="min-h-0 flex-1">
-        <ChatThread
-          messages={messages}
-          replyInProgress={replyInProgress}
-          onFeedback={(messageId, feedback) => void rate(messageId, feedback)}
-          onCopy={copy}
-        />
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {conversation && <title>{`${conversation.title} | Cove`}</title>}
+        {conversation && <ConversationHeader conversation={conversation} />}
+        <div className="min-h-0 flex-1">
+          <ChatThread
+            messages={messages}
+            replyInProgress={replyInProgress}
+            onFeedback={(messageId, feedback) => void rate(messageId, feedback)}
+            onCopy={copy}
+          />
+        </div>
+        <div className="shrink-0 px-6 py-4">
+          <Composer
+            value={composer.draft}
+            onValueChange={composer.setDraft}
+            onSend={sendDraft}
+            replying={replyInProgress}
+            onStop={stop}
+            onVoiceInput={voice.supported ? voice.start : undefined}
+            onStopVoiceInput={voice.stop}
+            voice={voice}
+            placeholder="Reply…"
+          />
+        </div>
       </div>
-      <div className="shrink-0 px-6 py-4">
-        <Composer
-          value={composer.draft}
-          onValueChange={composer.setDraft}
-          onSend={sendDraft}
-          replying={replyInProgress}
-          onStop={stop}
-          onVoiceInput={voice.supported ? voice.start : undefined}
-          onStopVoiceInput={voice.stop}
-          voice={voice}
-          placeholder="Reply…"
-        />
-      </div>
-    </>
+      <KnowledgeBaseContainer conversationId={conversationId} />
+    </div>
   );
 }

@@ -2,9 +2,12 @@
 
 import { ConversationTopic } from '@cove/shared-types';
 import { useRouter } from 'next/navigation';
+import { ArticleCard, articleCardId } from '@/components/article-card';
 import { Composer } from '@/components/composer';
+import { KnowledgeBasePanel } from '@/components/knowledge-base-panel';
 import { NewConversation } from '@/components/new-conversation';
 import { useComposer } from '@/hooks/use-composer';
+import { useArticle, useKnowledgeBase } from '@/hooks/use-knowledge-base';
 import { useStartConversation } from '@/hooks/use-start-conversation';
 import { useVoiceInput } from '@/hooks/use-voice-input';
 import { NEW_CONVERSATION } from '@/lib/store/chat-slice';
@@ -23,6 +26,18 @@ export function NewConversationContainer() {
   const composer = useComposer(NEW_CONVERSATION);
   const { start, starting } = useStartConversation();
   const voice = useVoiceInput(composer.append);
+  const kb = useKnowledgeBase(NEW_CONVERSATION);
+  const { article, isLoading: articleLoading } = useArticle(kb.openArticleId);
+
+  // The panel closes on Back, so focus goes back to the card in the page.
+  const closeArticle = () => {
+    const read = kb.openArticleId;
+    kb.close();
+    if (read)
+      requestAnimationFrame(() =>
+        document.getElementById(articleCardId(read))?.focus(),
+      );
+  };
 
   const begin = async (text: string, topic?: ConversationTopic) => {
     if (starting) return;
@@ -33,21 +48,47 @@ export function NewConversationContainer() {
   };
 
   return (
-    <NewConversation
-      busy={starting}
-      onTopic={(topic) => void begin(TOPIC_PROMPTS[topic], topic)}
-      composer={
-        <Composer
-          value={composer.draft}
-          onValueChange={composer.setDraft}
-          onSend={() => void begin(composer.draft.trim())}
-          onStop={() => {}}
-          onVoiceInput={voice.supported ? voice.start : undefined}
-          onStopVoiceInput={voice.stop}
-          voice={voice}
-          placeholder="Describe what you need help with…"
+    <div className="flex min-h-0 flex-1">
+      <NewConversation
+        busy={starting}
+        articles={
+          kb.articles.length > 0 && (
+            <ul className="grid grid-cols-3 gap-3">
+              {kb.articles.map((popular) => (
+                <li key={popular.id}>
+                  <ArticleCard article={popular} onOpen={kb.open} />
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        onTopic={(topic) => void begin(TOPIC_PROMPTS[topic], topic)}
+        composer={
+          <Composer
+            value={composer.draft}
+            onValueChange={composer.setDraft}
+            onSend={() => void begin(composer.draft.trim())}
+            onStop={() => {}}
+            onVoiceInput={voice.supported ? voice.start : undefined}
+            onStopVoiceInput={voice.stop}
+            voice={voice}
+            placeholder="Describe what you need help with…"
+          />
+        }
+      />
+      {kb.openArticleId && (
+        <KnowledgeBasePanel
+          description="Popular articles"
+          articles={[]}
+          isLoading={false}
+          isError={false}
+          openArticle={article}
+          articleLoading={articleLoading}
+          backLabel="Popular articles"
+          onOpen={kb.open}
+          onBack={closeArticle}
         />
-      }
-    />
+      )}
+    </div>
   );
 }
