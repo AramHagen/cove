@@ -17,5 +17,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
+    // The e2e tests run against the mock API, built into this production build.
+    env: { NEXT_PUBLIC_USE_MOCK_DATA: 'true' },
   },
 });

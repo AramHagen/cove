@@ -7,8 +7,27 @@ import type {
   StartConversationRequest,
   StartConversationResponse,
 } from '@cove/shared-types';
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import {
+  type BaseQueryFn,
+  createApi,
+  type FetchArgs,
+  fetchBaseQuery,
+  type FetchBaseQueryError,
+} from '@reduxjs/toolkit/query/react';
 import { environment } from '@/lib/environment';
+import { whenMockApiReady } from '@/lib/mock-api';
+
+const fetchFromApi = fetchBaseQuery({ baseUrl: environment.apiUrl });
+
+/** Waits for the mock API when mock data is on, so no request slips past it. */
+const baseQuery: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
+  await whenMockApiReady();
+  return fetchFromApi(args, api, extraOptions);
+};
 
 /**
  * Everything the web app asks apps/api for. RTK Query caches each answer in
@@ -17,7 +36,7 @@ import { environment } from '@/lib/environment';
  */
 export const coveApi = createApi({
   reducerPath: 'coveApi',
-  baseQuery: fetchBaseQuery({ baseUrl: environment.apiUrl }),
+  baseQuery,
   tagTypes: ['Conversation', 'Messages'],
   endpoints: (build) => ({
     getConversations: build.query<Conversation[], void>({
