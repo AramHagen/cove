@@ -1,4 +1,11 @@
-import type { Conversation, Message } from '@cove/shared-types';
+import {
+  type Conversation,
+  ConversationStatus,
+  ConversationTopic,
+  Feedback,
+  type Message,
+  MessageAuthor,
+} from '@cove/shared-types';
 
 /**
  * Seed data for the mock API: the customer's conversations from the Figma
@@ -14,8 +21,8 @@ const conversations: Conversation[] = [
   {
     id: 'duplicate-charge',
     title: 'Duplicate charge on March invoice',
-    topic: 'billing',
-    status: 'escalated',
+    topic: ConversationTopic.Billing,
+    status: ConversationStatus.Escalated,
     pinned: true,
     preview: 'Can someone actually look into why it keeps happening?',
     updatedAt: '2026-12-29T10:42:00.000Z',
@@ -23,8 +30,8 @@ const conversations: Conversation[] = [
   {
     id: 'password-reset',
     title: "Can't reset my password",
-    topic: 'account',
-    status: 'open',
+    topic: ConversationTopic.Account,
+    status: ConversationStatus.Open,
     pinned: false,
     preview: 'Thanks, that resolved it!',
     updatedAt: '2026-12-28T16:05:00.000Z',
@@ -32,8 +39,8 @@ const conversations: Conversation[] = [
   {
     id: 'export-pdf',
     title: 'Exporting chats to PDF',
-    topic: 'account',
-    status: 'open',
+    topic: ConversationTopic.Account,
+    status: ConversationStatus.Open,
     pinned: false,
     preview: 'How do I export my data to CSV?',
     updatedAt: '2026-12-27T09:30:00.000Z',
@@ -41,8 +48,8 @@ const conversations: Conversation[] = [
   {
     id: 'upload-crash',
     title: 'App crashes on file upload',
-    topic: 'problem',
-    status: 'escalated',
+    topic: ConversationTopic.Problem,
+    status: ConversationStatus.Escalated,
     pinned: false,
     preview: 'The app crashes when I upload a large file.',
     updatedAt: '2026-12-24T14:12:00.000Z',
@@ -50,8 +57,8 @@ const conversations: Conversation[] = [
   {
     id: 'billing-cycle',
     title: 'Changing my billing cycle',
-    topic: 'billing',
-    status: 'resolved',
+    topic: ConversationTopic.Billing,
+    status: ConversationStatus.Resolved,
     pinned: false,
     preview: 'Can I change my billing cycle?',
     updatedAt: '2026-12-20T11:00:00.000Z',
@@ -64,49 +71,55 @@ type SeedMessage = Pick<Message, 'author' | 'text'> &
 const threads: Record<string, SeedMessage[]> = {
   'duplicate-charge': [
     {
-      author: 'user',
+      author: MessageAuthor.User,
       text: 'My invoice shows a duplicate charge from March 3rd. Can you check?',
     },
     {
-      author: 'ai',
+      author: MessageAuthor.Ai,
       text: "Hi Aram! I can see a duplicate charge of $49 on your account from March 3rd. I've flagged this for our billing team — you should see a refund within 3-5 business days.",
     },
     {
-      author: 'user',
+      author: MessageAuthor.User,
       text: 'Thank you, but this is the second time this has happened. Can someone actually look into why it keeps happening?',
     },
     {
-      author: 'ai',
+      author: MessageAuthor.Ai,
       text: "You're right to be frustrated — I'm escalating this to a specialist on our billing team who can investigate the root cause, not just refund the charge.",
     },
   ],
   'password-reset': [
-    { author: 'user', text: 'The password reset email never arrives.' },
     {
-      author: 'ai',
-      text: 'Reset emails can take a few minutes and sometimes land in spam. I’ve sent a new one to your address — check your spam folder too.',
-      feedback: 'up',
+      author: MessageAuthor.User,
+      text: 'The password reset email never arrives.',
     },
-    { author: 'user', text: 'Thanks, that resolved it!' },
+    {
+      author: MessageAuthor.Ai,
+      text: 'Reset emails can take a few minutes and sometimes land in spam. I’ve sent a new one to your address — check your spam folder too.',
+      feedback: Feedback.Up,
+    },
+    { author: MessageAuthor.User, text: 'Thanks, that resolved it!' },
   ],
   'export-pdf': [
-    { author: 'user', text: 'How do I export my data to CSV?' },
+    { author: MessageAuthor.User, text: 'How do I export my data to CSV?' },
     {
-      author: 'ai',
+      author: MessageAuthor.Ai,
       text: 'Go to Settings → Data → Export, choose CSV, and we’ll email you a download link within a few minutes.',
     },
   ],
   'upload-crash': [
-    { author: 'user', text: 'The app crashes when I upload a large file.' },
     {
-      author: 'ai',
+      author: MessageAuthor.User,
+      text: 'The app crashes when I upload a large file.',
+    },
+    {
+      author: MessageAuthor.Ai,
       text: 'Sorry about that. Files over 25 MB can fail on slow connections. I’ve passed this to our engineers so they can look at your upload.',
     },
   ],
   'billing-cycle': [
-    { author: 'user', text: 'Can I change my billing cycle?' },
+    { author: MessageAuthor.User, text: 'Can I change my billing cycle?' },
     {
-      author: 'ai',
+      author: MessageAuthor.Ai,
       text: 'Yes — under Billing → Plan you can switch between monthly and annual billing at any time. The change applies from your next invoice.',
     },
   ],

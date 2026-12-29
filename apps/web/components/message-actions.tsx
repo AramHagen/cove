@@ -1,7 +1,6 @@
+import { Feedback } from '@cove/shared-types';
 import { Copy, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { IconButton } from '@/components/ui/icon-button';
-
-export type Feedback = 'up' | 'down';
 
 interface MessageActionsProps {
   /** The reader's rating of this reply, or null if they haven't rated it. */
@@ -28,14 +27,14 @@ export function MessageActions({
       <IconButton
         label="Good reply"
         icon={<ThumbsUp />}
-        aria-pressed={feedback === 'up'}
-        onClick={() => toggle('up')}
+        aria-pressed={feedback === Feedback.Up}
+        onClick={() => toggle(Feedback.Up)}
       />
       <IconButton
         label="Bad reply"
         icon={<ThumbsDown />}
-        aria-pressed={feedback === 'down'}
-        onClick={() => toggle('down')}
+        aria-pressed={feedback === Feedback.Down}
+        onClick={() => toggle(Feedback.Down)}
       />
       <IconButton label="Copy reply" icon={<Copy />} onClick={onCopy} />
     </>

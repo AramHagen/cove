@@ -1,8 +1,9 @@
+import { Feedback } from '@cove/shared-types';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { findA11yViolations } from '@/test/a11y';
-import { type Feedback, MessageActions } from './message-actions';
+import { MessageActions } from './message-actions';
 
 function renderActions(feedback: Feedback | null = null) {
   const onFeedback = vi.fn();
@@ -22,7 +23,7 @@ const badReply = () => screen.getByRole('button', { name: 'Bad reply' });
 
 describe('MessageActions', () => {
   it('shows which rating the reader gave', () => {
-    renderActions('up');
+    renderActions(Feedback.Up);
 
     expect(goodReply()).toHaveAttribute('aria-pressed', 'true');
     expect(badReply()).toHaveAttribute('aria-pressed', 'false');
@@ -33,19 +34,19 @@ describe('MessageActions', () => {
 
     await userEvent.click(badReply());
 
-    expect(onFeedback).toHaveBeenCalledExactlyOnceWith('down');
+    expect(onFeedback).toHaveBeenCalledExactlyOnceWith(Feedback.Down);
   });
 
   it('switches to the other rating', async () => {
-    const { onFeedback } = renderActions('up');
+    const { onFeedback } = renderActions(Feedback.Up);
 
     await userEvent.click(badReply());
 
-    expect(onFeedback).toHaveBeenCalledExactlyOnceWith('down');
+    expect(onFeedback).toHaveBeenCalledExactlyOnceWith(Feedback.Down);
   });
 
   it('clears the rating when the chosen thumb is clicked again', async () => {
-    const { onFeedback } = renderActions('up');
+    const { onFeedback } = renderActions(Feedback.Up);
 
     await userEvent.click(goodReply());
 
@@ -61,7 +62,7 @@ describe('MessageActions', () => {
   });
 
   it('has no accessibility violations', async () => {
-    const { container } = renderActions('down');
+    const { container } = renderActions(Feedback.Down);
 
     expect(await findA11yViolations(container)).toEqual([]);
   });

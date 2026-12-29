@@ -1,11 +1,12 @@
-import type {
-  Conversation,
-  Message,
-  RateMessageRequest,
-  SendMessageRequest,
-  SendMessageResponse,
-  StartConversationRequest,
-  StartConversationResponse,
+import {
+  type Conversation,
+  type Message,
+  MessageAuthor,
+  type RateMessageRequest,
+  type SendMessageRequest,
+  type SendMessageResponse,
+  type StartConversationRequest,
+  type StartConversationResponse,
 } from '@cove/shared-types';
 import {
   type BaseQueryFn,
@@ -94,7 +95,7 @@ export const coveApi = createApi({
               draft.push({
                 id: pendingId,
                 conversationId,
-                author: 'user',
+                author: MessageAuthor.User,
                 text,
                 createdAt: new Date().toISOString(),
                 feedback: null,

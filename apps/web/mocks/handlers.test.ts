@@ -1,8 +1,12 @@
-import type {
-  Conversation,
-  Message,
-  SendMessageResponse,
-  StartConversationResponse,
+import {
+  type Conversation,
+  ConversationStatus,
+  ConversationTopic,
+  Feedback,
+  type Message,
+  MessageAuthor,
+  type SendMessageResponse,
+  type StartConversationResponse,
 } from '@cove/shared-types';
 import { describe, expect, it } from 'vitest';
 import { environment } from '@/lib/environment';
@@ -34,7 +38,10 @@ describe('mock API', () => {
     ).json()) as Message[];
 
     expect(messages).toHaveLength(4);
-    expect(messages[0]).toMatchObject({ author: 'user', feedback: null });
+    expect(messages[0]).toMatchObject({
+      author: MessageAuthor.User,
+      feedback: null,
+    });
     expect((await api('/conversations/nope/messages')).status).toBe(404);
   });
 
@@ -49,8 +56,11 @@ describe('mock API', () => {
     ).json()) as Conversation[];
 
     expect(response.status).toBe(201);
-    expect(message).toMatchObject({ author: 'user', text: 'And to PDF?' });
-    expect(reply.author).toBe('ai');
+    expect(message).toMatchObject({
+      author: MessageAuthor.User,
+      text: 'And to PDF?',
+    });
+    expect(reply.author).toBe(MessageAuthor.Ai);
     expect(latest).toMatchObject({ id: 'export-pdf', preview: 'And to PDF?' });
   });
 
@@ -64,35 +74,41 @@ describe('mock API', () => {
     ).json()) as Conversation[];
 
     expect(conversations.find(({ id }) => id === 'export-pdf')?.status).toBe(
-      'escalated',
+      ConversationStatus.Escalated,
     );
   });
 
   it('starts a conversation titled by its topic', async () => {
     const response = await api('/conversations', {
       method: 'POST',
-      body: JSON.stringify({ text: 'I was charged twice', topic: 'billing' }),
+      body: JSON.stringify({
+        text: 'I was charged twice',
+        topic: ConversationTopic.Billing,
+      }),
     });
     const { conversation, messages } =
       (await response.json()) as StartConversationResponse;
 
     expect(conversation).toMatchObject({
       title: 'Billing & refunds',
-      status: 'open',
+      status: ConversationStatus.Open,
     });
-    expect(messages.map(({ author }) => author)).toEqual(['user', 'ai']);
+    expect(messages.map(({ author }) => author)).toEqual([
+      MessageAuthor.User,
+      MessageAuthor.Ai,
+    ]);
   });
 
   it('saves a rating on AI replies only', async () => {
     const rate = (id: string) =>
       api(`/messages/${id}/feedback`, {
         method: 'PUT',
-        body: JSON.stringify({ feedback: 'down' }),
+        body: JSON.stringify({ feedback: Feedback.Down }),
       });
 
     expect(
       ((await (await rate('duplicate-charge-2')).json()) as Message).feedback,
-    ).toBe('down');
+    ).toBe(Feedback.Down);
     expect((await rate('duplicate-charge-1')).status).toBe(404);
   });
 });

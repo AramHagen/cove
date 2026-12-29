@@ -4,20 +4,38 @@
  * travel as JSON.
  */
 
+// String enums, so the values sent as JSON stay readable ('ai', 'billing'…)
+// and code can't use a value that doesn't exist. Plain enums, not const
+// enums: each file is compiled on its own (isolatedModules).
+
 /** Who wrote a message: Cove's AI, or the customer using the app. */
-export type MessageAuthor = 'ai' | 'user';
+export enum MessageAuthor {
+  Ai = 'ai',
+  User = 'user',
+}
 
 /** The customer's rating of an AI reply. */
-export type Feedback = 'up' | 'down';
+export enum Feedback {
+  Up = 'up',
+  Down = 'down',
+}
 
-/**
- * Open: the AI is handling it. Escalated: someone from the team is on it.
- * Resolved: the customer's question was answered.
- */
-export type ConversationStatus = 'open' | 'escalated' | 'resolved';
+export enum ConversationStatus {
+  /** The AI is handling it. */
+  Open = 'open',
+  /** Someone from the team is on it. */
+  Escalated = 'escalated',
+  /** The customer's question was answered. */
+  Resolved = 'resolved',
+}
 
 /** What a conversation is about; matches the topic shortcuts. */
-export type ConversationTopic = 'billing' | 'account' | 'problem' | 'plans';
+export enum ConversationTopic {
+  Billing = 'billing',
+  Account = 'account',
+  Problem = 'problem',
+  Plans = 'plans',
+}
 
 export interface Conversation {
   id: string;

@@ -1,19 +1,21 @@
-import type {
-  Conversation,
+import {
+  type Conversation,
+  ConversationStatus,
   ConversationTopic,
-  Message,
-  RateMessageRequest,
-  SendMessageRequest,
-  StartConversationRequest,
+  type Message,
+  MessageAuthor,
+  type RateMessageRequest,
+  type SendMessageRequest,
+  type StartConversationRequest,
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
 import type { MockDatabase } from './data';
 
 const TITLES: Record<ConversationTopic, string> = {
-  billing: 'Billing & refunds',
-  account: 'Account & sign-in',
-  problem: 'Report a problem',
-  plans: 'Plans & pricing',
+  [ConversationTopic.Billing]: 'Billing & refunds',
+  [ConversationTopic.Account]: 'Account & sign-in',
+  [ConversationTopic.Problem]: 'Report a problem',
+  [ConversationTopic.Plans]: 'Plans & pricing',
 };
 
 const ESCALATION = /\b(person|human|agent|someone|again|second time)\b/i;
@@ -24,13 +26,13 @@ function replyTo(text: string, topic: ConversationTopic | undefined): string {
     return "I understand — I'm passing this to someone on our team. They'll pick it up here, and you'll get an email when they reply.";
   }
   switch (topic) {
-    case 'billing':
+    case ConversationTopic.Billing:
       return "I can help with that. I've pulled up your recent invoices — which charge looks wrong to you?";
-    case 'account':
+    case ConversationTopic.Account:
       return 'Happy to help with your account. Are you able to sign in at the moment, or are you locked out?';
-    case 'problem':
+    case ConversationTopic.Problem:
       return "Sorry you've run into this. What were you doing when it happened, and which device are you on?";
-    case 'plans':
+    case ConversationTopic.Plans:
       return 'Sure — you’re on the monthly Pro plan. Would you like to compare it with the annual plan?';
     default:
       return 'Thanks for the details. Let me look into this for you — could you tell me a little more?';
@@ -81,7 +83,8 @@ export function createHandlers(
   const touch = (conversation: Conversation, text: string) => {
     conversation.preview = summarise(text);
     conversation.updatedAt = new Date().toISOString();
-    if (ESCALATION.test(text)) conversation.status = 'escalated';
+    if (ESCALATION.test(text))
+      conversation.status = ConversationStatus.Escalated;
   };
 
   return [
@@ -111,17 +114,21 @@ export function createHandlers(
       const conversation: Conversation = {
         id: id('conversation'),
         title: topic ? TITLES[topic] : summarise(text, 40),
-        topic: topic ?? 'problem',
-        status: 'open',
+        topic: topic ?? ConversationTopic.Problem,
+        status: ConversationStatus.Open,
         pinned: false,
         preview: '',
         updatedAt: new Date().toISOString(),
       };
       db.conversations.push(conversation);
-      const message = newMessage(conversation.id, 'user', text);
+      const message = newMessage(conversation.id, MessageAuthor.User, text);
       touch(conversation, text);
       await delay(replyDelay);
-      const reply = newMessage(conversation.id, 'ai', replyTo(text, topic));
+      const reply = newMessage(
+        conversation.id,
+        MessageAuthor.Ai,
+        replyTo(text, topic),
+      );
       return HttpResponse.json(
         { conversation, messages: [message, reply] },
         { status: 201 },
@@ -141,12 +148,12 @@ export function createHandlers(
           );
         }
         const { text } = (await request.json()) as SendMessageRequest;
-        const message = newMessage(conversation.id, 'user', text);
+        const message = newMessage(conversation.id, MessageAuthor.User, text);
         touch(conversation, text);
         await delay(replyDelay);
         const reply = newMessage(
           conversation.id,
-          'ai',
+          MessageAuthor.Ai,
           replyTo(text, conversation.topic),
         );
         return HttpResponse.json({ message, reply }, { status: 201 });
@@ -155,7 +162,7 @@ export function createHandlers(
 
     http.put(`${apiUrl}/messages/:id/feedback`, async ({ params, request }) => {
       const message = db.messages.find(({ id }) => id === params.id);
-      if (message?.author !== 'ai') {
+      if (message?.author !== MessageAuthor.Ai) {
         return HttpResponse.json({ error: 'Reply not found' }, { status: 404 });
       }
       message.feedback = (

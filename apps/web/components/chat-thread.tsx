@@ -1,7 +1,8 @@
 'use client';
 
-import { ChatMessage, type MessageAuthor } from '@/components/chat-message';
-import { type Feedback, MessageActions } from '@/components/message-actions';
+import { type Feedback, MessageAuthor } from '@cove/shared-types';
+import { ChatMessage } from '@/components/chat-message';
+import { MessageActions } from '@/components/message-actions';
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -43,7 +44,7 @@ export function ChatThread({
   replyInProgress = false,
 }: Readonly<ChatThreadProps>) {
   const latestReplyId = messages.findLast(
-    (message) => message.author === 'ai',
+    (message) => message.author === MessageAuthor.Ai,
   )?.id;
 
   return (
@@ -57,13 +58,13 @@ export function ChatThread({
                 messageId={message.id}
                 // A new question scrolls to the top of the screen, so the
                 // reply that follows has room to stream in below it.
-                scrollAnchor={message.author === 'user'}
+                scrollAnchor={message.author === MessageAuthor.User}
               >
                 <ChatMessage
                   author={message.author}
                   actionsOnHover={message.id !== latestReplyId}
                   actions={
-                    message.author === 'ai' && (
+                    message.author === MessageAuthor.Ai && (
                       <MessageActions
                         feedback={message.feedback ?? null}
                         onFeedback={(feedback) =>
