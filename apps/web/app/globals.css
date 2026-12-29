@@ -24,6 +24,7 @@
   --color-warn-soft: var(--warn-soft);
   --color-good: var(--good);
   --color-danger: var(--danger);
+  --color-danger-contrast: var(--danger-contrast);
   --color-bubble-ai: var(--bubble-ai);
   --color-bubble-user-text: var(--bubble-user-text);
   --color-accent: var(--accent);

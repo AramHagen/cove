@@ -20,6 +20,7 @@
   --warn-soft: #f8e9d3;
   --good: #2f7d4f;
   --danger: #a33d3d;
+  --danger-contrast: #ffffff;
   --bubble-ai: #ffffff;
   --bubble-user-text: #f3fbf8;
 }
@@ -39,6 +40,7 @@
   --warn-soft: #3a2e18;
   --good: #58b37e;
   --danger: #d98080;
+  --danger-contrast: #141b1a;
   --bubble-ai: #1b2423;
   --bubble-user-text: #eafbf6;
 }
