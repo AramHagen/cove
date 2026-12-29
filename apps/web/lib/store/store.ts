@@ -1,7 +1,25 @@
-import { configureStore } from '@reduxjs/toolkit';
+import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import { chatSlice } from './chat-slice';
 import { coveApi } from './cove-api';
+
+/**
+ * The root reducer, written out rather than made by combineReducers. That
+ * helper checks the reducers with a randomly named test action, and
+ * Math.random() while the page prerenders makes Next.js abandon it.
+ */
+function rootReducer(
+  state: { coveApi?: CoveApiState; chat?: ChatState } | undefined,
+  action: UnknownAction,
+) {
+  return {
+    [coveApi.reducerPath]: coveApi.reducer(state?.coveApi, action),
+    [chatSlice.reducerPath]: chatSlice.reducer(state?.chat, action),
+  };
+}
+
+type CoveApiState = ReturnType<typeof coveApi.reducer>;
+type ChatState = ReturnType<typeof chatSlice.reducer>;
 
 /**
  * Makes a new store. Next.js renders pages for many visitors on one server,
@@ -10,10 +28,7 @@ import { coveApi } from './cove-api';
  */
 export function makeStore() {
   return configureStore({
-    reducer: {
-      [coveApi.reducerPath]: coveApi.reducer,
-      [chatSlice.reducerPath]: chatSlice.reducer,
-    },
+    reducer: rootReducer,
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware().concat(coveApi.middleware),
   });
