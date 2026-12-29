@@ -17,7 +17,8 @@ interface ComposerProps {
   replying?: boolean;
   /** Stops the reply in progress. */
   onStop: () => void;
-  onAttach: () => void;
+  /** Opens file attachment. Leave out to hide the button. */
+  onAttach?: () => void;
   /** Starts voice input. Leave out where speech recognition isn't supported. */
   onVoiceInput?: () => void;
   onStopVoiceInput?: () => void;
@@ -100,14 +101,16 @@ export function Composer({
         rows={1}
         className="block field-sizing-content max-h-30 w-full resize-none [scrollbar-width:thin] [scrollbar-color:var(--color-text-muted)_transparent] overflow-y-auto bg-transparent pr-21 pl-9 text-body-small text-text outline-none placeholder:text-text-muted"
       />
-      <div className="absolute bottom-1.25 left-1.75">
-        <IconButton
-          label="Attach a file"
-          icon={<Plus />}
-          size="lg"
-          onClick={onAttach}
-        />
-      </div>
+      {onAttach && (
+        <div className="absolute bottom-1.25 left-1.75">
+          <IconButton
+            label="Attach a file"
+            icon={<Plus />}
+            size="lg"
+            onClick={onAttach}
+          />
+        </div>
+      )}
       {listening && (
         // Decorative: "Listening…" and the words already say it's recording.
         <div
