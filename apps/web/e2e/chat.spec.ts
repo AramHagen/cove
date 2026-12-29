@@ -129,6 +129,54 @@ test('renames, pins and deletes a conversation from its menu', async ({
   );
 });
 
+test('reads a suggested article beside the conversation', async ({ page }) => {
+  await page.goto('/c/duplicate-charge');
+  const panel = page.getByRole('complementary', { name: 'Knowledge base' });
+
+  await panel.getByRole('button', { name: /Why was I charged twice/ }).click();
+
+  await expect(
+    panel.getByRole('heading', { level: 2, name: 'Why was I charged twice?' }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Duplicate charge on March invoice',
+    }),
+  ).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+
+  await panel
+    .getByRole('button', { name: 'Back to suggested articles' })
+    .click();
+  await expect(
+    panel.getByRole('button', { name: /Why was I charged twice/ }),
+  ).toBeFocused();
+});
+
+test('opens a popular article from the new-conversation screen', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('region', { name: 'Popular articles' })
+    .getByRole('button', { name: /Understanding your invoice/ })
+    .click();
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Understanding your invoice' }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: 'Back to popular articles' }).click();
+  await expect(
+    page.getByRole('complementary', { name: 'Knowledge base' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /Understanding your invoice/ }),
+  ).toBeFocused();
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({
