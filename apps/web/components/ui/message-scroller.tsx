@@ -90,7 +90,7 @@ function MessageScrollerItem({
  * Jumps to the newest message. Only shown when the reader has scrolled away
  * from it, so a new reply never pulls them away from what they're reading.
  * While a reply is still coming (`busy`), it shows a spinner instead of the
- * arrow. Not in Figma yet: styled as a ghost Icon Button on a surface chip.
+ * arrow. Figma "Scroll To Latest" (Default, Hover, Busy).
  */
 function MessageScrollerButton({
   className,
