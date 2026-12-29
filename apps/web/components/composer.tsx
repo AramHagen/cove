@@ -90,7 +90,7 @@ export function Composer({
         {replying ? (
           <IconButton
             label="Stop reply"
-            icon={<Square />}
+            icon={<Square className="size-3.5! fill-current" />}
             variant="primary"
             onClick={onStop}
           />
