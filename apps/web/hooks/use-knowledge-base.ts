@@ -1,0 +1,58 @@
+'use client';
+
+import type { Article } from '@cove/shared-types';
+import { useCallback } from 'react';
+import {
+  articleClosed,
+  articleOpened,
+  selectOpenArticle,
+} from '@/lib/store/chat-slice';
+import { coveApi } from '@/lib/store/cove-api';
+import { useAppDispatch, useAppSelector } from '@/lib/store/store';
+
+const NONE: Article[] = [];
+
+/**
+ * The knowledge base for one page: suggested articles for a conversation, or
+ * popular ones on the new-conversation screen (no conversationId). `key`
+ * keeps which article is open separately for each page.
+ */
+export function useKnowledgeBase(key: string, conversationId?: string) {
+  const suggested = coveApi.useGetSuggestedArticlesQuery(conversationId ?? '', {
+    skip: !conversationId,
+  });
+  const popular = coveApi.useGetPopularArticlesQuery(undefined, {
+    skip: !!conversationId,
+  });
+  const {
+    data = NONE,
+    isLoading,
+    isError,
+  } = conversationId ? suggested : popular;
+
+  const openArticleId = useAppSelector((state) =>
+    selectOpenArticle(state, key),
+  );
+  const dispatch = useAppDispatch();
+  const open = useCallback(
+    (articleId: string) => dispatch(articleOpened({ key, articleId })),
+    [dispatch, key],
+  );
+  const close = useCallback(
+    () => dispatch(articleClosed(key)),
+    [dispatch, key],
+  );
+
+  return { articles: data, isLoading, isError, openArticleId, open, close };
+}
+
+/** One article, loaded when it's opened. */
+export function useArticle(articleId: string | undefined) {
+  const { data, isLoading, isError } = coveApi.useGetArticleQuery(
+    articleId ?? '',
+    {
+      skip: !articleId,
+    },
+  );
+  return { article: data, isLoading, isError };
+}

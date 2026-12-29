@@ -10,6 +10,7 @@ import {
   type UpdateConversationRequest,
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
+import { ARTICLES, POPULAR, SUGGESTED } from './articles';
 import type { MockDatabase } from './data';
 
 const TITLES: Record<ConversationTopic, string> = {
@@ -196,6 +197,31 @@ export function createHandlers(
       db.conversations.splice(index, 1);
       db.messages = db.messages.filter((m) => m.conversationId !== params.id);
       return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.get(`${apiUrl}/articles`, () =>
+      HttpResponse.json(ARTICLES.filter(({ id }) => POPULAR.includes(id))),
+    ),
+
+    http.get(`${apiUrl}/articles/:id`, ({ params }) => {
+      const article = ARTICLES.find(({ id }) => id === params.id);
+      return article
+        ? HttpResponse.json(article)
+        : HttpResponse.json({ error: 'Article not found' }, { status: 404 });
+    }),
+
+    http.get(`${apiUrl}/conversations/:id/articles`, ({ params }) => {
+      const conversation = db.conversations.find(({ id }) => id === params.id);
+      if (!conversation) {
+        return HttpResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 },
+        );
+      }
+      const ids = SUGGESTED[conversation.topic];
+      return HttpResponse.json(
+        ids.map((id) => ARTICLES.find((article) => article.id === id)),
+      );
     }),
 
     http.put(`${apiUrl}/messages/:id/feedback`, async ({ params, request }) => {

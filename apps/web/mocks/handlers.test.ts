@@ -1,4 +1,5 @@
 import {
+  type Article,
   type Conversation,
   ConversationStatus,
   ConversationTopic,
@@ -139,5 +140,29 @@ describe('mock API', () => {
 
     expect(response.status).toBe(204);
     expect((await api('/conversations/export-pdf/messages')).status).toBe(404);
+  });
+
+  it('serves popular, suggested and single articles', async () => {
+    const popular = (await (await api('/articles')).json()) as Article[];
+    const suggested = (await (
+      await api('/conversations/duplicate-charge/articles')
+    ).json()) as Article[];
+    const article = (await (
+      await api('/articles/charged-twice')
+    ).json()) as Article;
+
+    expect(popular.map(({ id }) => id)).toEqual([
+      'charged-twice',
+      'understanding-invoice',
+      'billing-cycle',
+    ]);
+    expect(suggested.map(({ title }) => title)).toEqual([
+      'Why was I charged twice?',
+      'Understanding your invoice',
+      'Changing your billing cycle',
+      'Payment failed — next steps',
+    ]);
+    expect(article.body.length).toBeGreaterThan(1);
+    expect((await api('/articles/nope')).status).toBe(404);
   });
 });

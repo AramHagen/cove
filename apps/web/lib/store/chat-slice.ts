@@ -8,9 +8,15 @@ interface ChatState {
   /** Unsent text per conversation, so switching chats keeps each draft. */
   drafts: Record<string, string>;
   sidebarCollapsed: boolean;
+  /** The article open in the knowledge-base panel, per conversation. */
+  openArticles: Record<string, string>;
 }
 
-const initialState: ChatState = { drafts: {}, sidebarCollapsed: false };
+const initialState: ChatState = {
+  drafts: {},
+  sidebarCollapsed: false,
+  openArticles: {},
+};
 
 export const chatSlice = createSlice({
   name: 'chat',
@@ -25,12 +31,30 @@ export const chatSlice = createSlice({
     sidebarToggled(state) {
       state.sidebarCollapsed = !state.sidebarCollapsed;
     },
+    articleOpened(
+      state,
+      action: PayloadAction<{ key: string; articleId: string }>,
+    ) {
+      state.openArticles[action.payload.key] = action.payload.articleId;
+    },
+    articleClosed(state, action: PayloadAction<string>) {
+      delete state.openArticles[action.payload];
+    },
   },
   selectors: {
     selectDraft: (state, key: string) => state.drafts[key] ?? '',
     selectSidebarCollapsed: (state) => state.sidebarCollapsed,
+    selectOpenArticle: (state, key: string): string | undefined =>
+      state.openArticles[key],
   },
 });
 
-export const { draftChanged, draftCleared, sidebarToggled } = chatSlice.actions;
-export const { selectDraft, selectSidebarCollapsed } = chatSlice.selectors;
+export const {
+  articleClosed,
+  articleOpened,
+  draftChanged,
+  draftCleared,
+  sidebarToggled,
+} = chatSlice.actions;
+export const { selectDraft, selectOpenArticle, selectSidebarCollapsed } =
+  chatSlice.selectors;

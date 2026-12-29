@@ -1,4 +1,5 @@
 import {
+  type Article,
   type Conversation,
   type Message,
   MessageAuthor,
@@ -46,7 +47,7 @@ function wasStopped(failure: unknown) {
 export const coveApi = createApi({
   reducerPath: 'coveApi',
   baseQuery,
-  tagTypes: ['Conversation', 'Messages'],
+  tagTypes: ['Conversation', 'Messages', 'Articles'],
   endpoints: (build) => ({
     getConversations: build.query<Conversation[], void>({
       query: () => 'conversations',
@@ -58,6 +59,23 @@ export const coveApi = createApi({
       providesTags: (_result, _error, conversationId) => [
         { type: 'Messages', id: conversationId },
       ],
+    }),
+
+    /** The most read articles, for the new-conversation screen. */
+    getPopularArticles: build.query<Article[], void>({
+      query: () => 'articles',
+    }),
+
+    /** Articles that match a conversation's topic. */
+    getSuggestedArticles: build.query<Article[], string>({
+      query: (conversationId) => `conversations/${conversationId}/articles`,
+      providesTags: (_result, _error, conversationId) => [
+        { type: 'Articles', id: conversationId },
+      ],
+    }),
+
+    getArticle: build.query<Article, string>({
+      query: (articleId) => `articles/${articleId}`,
     }),
 
     startConversation: build.mutation<

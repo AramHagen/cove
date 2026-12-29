@@ -37,6 +37,24 @@ export enum ConversationTopic {
   Plans = 'plans',
 }
 
+/** Which part of the help centre an article belongs to. */
+export enum ArticleCategory {
+  Billing = 'billing',
+  Account = 'account',
+  Troubleshooting = 'troubleshooting',
+}
+
+/** A help-centre article from the knowledge base. */
+export interface Article {
+  id: string;
+  category: ArticleCategory;
+  title: string;
+  /** One sentence, for the article card. */
+  summary: string;
+  /** The article, one paragraph per entry. */
+  body: string[];
+}
+
 export interface Conversation {
   id: string;
   title: string;
