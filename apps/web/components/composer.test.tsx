@@ -9,11 +9,15 @@ import { Composer } from './composer';
 // hook will.
 function ControlledComposer({
   initial = '',
+  replying = false,
+  onStop = vi.fn(),
   onSend = vi.fn(),
   onAttach = vi.fn(),
   onVoiceInput = vi.fn(),
 }: {
   initial?: string;
+  replying?: boolean;
+  onStop?: () => void;
   onSend?: () => void;
   onAttach?: () => void;
   onVoiceInput?: () => void;
@@ -24,6 +28,8 @@ function ControlledComposer({
       value={value}
       onValueChange={setValue}
       onSend={onSend}
+      replying={replying}
+      onStop={onStop}
       onAttach={onAttach}
       onVoiceInput={onVoiceInput}
       placeholder="Message Priya…"
@@ -60,13 +66,36 @@ describe('Composer', () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("doesn't send a blank message", async () => {
+  it('disables send while the message is blank', async () => {
     const onSend = vi.fn();
     render(<ControlledComposer initial="   " onSend={onSend} />);
 
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await userEvent.type(field(), '{Enter}');
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).not.toHaveBeenCalled();
 
+    await userEvent.type(field(), 'Hi');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+  });
+
+  it('offers Stop instead of Send while a reply is being written', async () => {
+    const onStop = vi.fn();
+    const onSend = vi.fn();
+    render(<ControlledComposer replying onStop={onStop} onSend={onSend} />);
+
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Stop reply' }));
+
+    expect(onStop).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the draft but holds it back while a reply is being written', async () => {
+    const onSend = vi.fn();
+    render(<ControlledComposer replying onSend={onSend} />);
+
+    await userEvent.type(field(), 'One more thing{Enter}');
+
+    expect(field()).toHaveValue('One more thing');
     expect(onSend).not.toHaveBeenCalled();
   });
 

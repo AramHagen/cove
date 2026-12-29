@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUp, Mic, Plus } from 'lucide-react';
+import { ArrowUp, Mic, Plus, Square } from 'lucide-react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
 
@@ -10,6 +10,13 @@ interface ComposerProps {
   onValueChange: (value: string) => void;
   /** Called when the reader sends a message that isn't blank. */
   onSend: () => void;
+  /**
+   * True while an AI reply is being written. Send becomes Stop; the reader can
+   * keep typing, and sends the draft once the reply ends or is stopped.
+   */
+  replying?: boolean;
+  /** Stops the reply in progress. */
+  onStop: () => void;
   onAttach: () => void;
   onVoiceInput: () => void;
   /** For example "Message Priya…". Also used as the field's accessible name. */
@@ -18,19 +25,24 @@ interface ComposerProps {
 
 /**
  * Figma "Composer": where the reader writes a message. Grows with the text up
- * to 120px, then scrolls. Enter sends; Shift+Enter starts a new line.
+ * to 120px, then scrolls. Enter sends; Shift+Enter starts a new line. Send is
+ * disabled while the message is blank.
  */
 export function Composer({
   value,
   onValueChange,
   onSend,
+  replying = false,
+  onStop,
   onAttach,
   onVoiceInput,
   placeholder,
 }: Readonly<ComposerProps>) {
+  const canSend = !replying && value.trim() !== '';
+
   const send = (event: FormEvent) => {
     event.preventDefault();
-    if (value.trim()) onSend();
+    if (canSend) onSend();
   };
 
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -75,12 +87,22 @@ export function Composer({
           size="lg"
           onClick={onVoiceInput}
         />
-        <IconButton
-          label="Send"
-          icon={<ArrowUp />}
-          variant="primary"
-          type="submit"
-        />
+        {replying ? (
+          <IconButton
+            label="Stop reply"
+            icon={<Square className="size-3.5! fill-current" />}
+            variant="primary"
+            onClick={onStop}
+          />
+        ) : (
+          <IconButton
+            label="Send"
+            icon={<ArrowUp />}
+            variant="primary"
+            type="submit"
+            disabled={!canSend}
+          />
+        )}
       </div>
     </form>
   );
