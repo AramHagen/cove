@@ -86,6 +86,49 @@ test('never moves a reader who scrolled up while a reply arrives', async ({
   await expect(messages.getByText('And the invoice?')).toBeInViewport();
 });
 
+test('renames, pins and deletes a conversation from its menu', async ({
+  page,
+}) => {
+  await page.goto('/c/export-pdf');
+  const options = (name: string) =>
+    page.getByRole('button', { name: `Options for ${name}` });
+
+  await options('Exporting chats to PDF').click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await page.keyboard.type('Exports to CSV');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Exports to CSV' }),
+  ).toBeVisible();
+  await expect(options('Exports to CSV')).toBeFocused();
+
+  await options('Exports to CSV').click();
+  await page.getByRole('menuitem', { name: 'Pin to top' }).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Pinned' })
+      .getByRole('link', { name: /Exports to CSV/ }),
+  ).toBeVisible();
+
+  await options('Exports to CSV').click();
+  await page.getByRole('menuitem', { name: 'Delete conversation' }).click();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  // Check contrast once the dialog has faded in, as the reader sees it.
+  await page
+    .getByRole('alertdialog')
+    .evaluate((dialog) =>
+      Promise.all(dialog.getAnimations().map(({ finished }) => finished)),
+    );
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('link', { name: /Exports to CSV/ })).toHaveCount(
+    0,
+  );
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({
