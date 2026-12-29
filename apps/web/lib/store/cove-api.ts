@@ -7,6 +7,7 @@ import {
   type SendMessageResponse,
   type StartConversationRequest,
   type StartConversationResponse,
+  type UpdateConversationRequest,
 } from '@cove/shared-types';
 import {
   type BaseQueryFn,
@@ -127,6 +128,52 @@ export const coveApi = createApi({
           // Stopped by the reader: the message was sent, only the reply is
           // dropped. Any other failure takes the message back out.
           if (!wasStopped(failure)) pending.undo();
+        }
+      },
+    }),
+
+    updateConversation: build.mutation<
+      Conversation,
+      { id: string } & UpdateConversationRequest
+    >({
+      query: ({ id, ...changes }) => ({
+        url: `conversations/${id}`,
+        method: 'PATCH',
+        body: changes,
+      }),
+      // Renamed or (un)pinned at once in the sidebar; undone if it fails.
+      async onQueryStarted({ id, ...changes }, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          coveApi.util.updateQueryData(
+            'getConversations',
+            undefined,
+            (draft) => {
+              const conversation = draft.find((c) => c.id === id);
+              if (conversation) Object.assign(conversation, changes);
+            },
+          ),
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
+        }
+      },
+    }),
+
+    deleteConversation: build.mutation<void, string>({
+      query: (id) => ({ url: `conversations/${id}`, method: 'DELETE' }),
+      // Gone from the sidebar at once; back if deleting fails.
+      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          coveApi.util.updateQueryData('getConversations', undefined, (draft) =>
+            draft.filter((c) => c.id !== id),
+          ),
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
         }
       },
     }),

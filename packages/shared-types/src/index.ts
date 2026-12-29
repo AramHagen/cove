@@ -80,6 +80,12 @@ export interface SendMessageResponse {
   reply: Message;
 }
 
+/** PATCH /api/conversations/:id: rename or pin a conversation. */
+export interface UpdateConversationRequest {
+  title?: string;
+  pinned?: boolean;
+}
+
 /** PUT /api/messages/:id/feedback */
 export interface RateMessageRequest {
   feedback: Feedback | null;

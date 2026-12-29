@@ -7,6 +7,7 @@ import {
   type RateMessageRequest,
   type SendMessageRequest,
   type StartConversationRequest,
+  type UpdateConversationRequest,
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
 import type { MockDatabase } from './data';
@@ -159,6 +160,43 @@ export function createHandlers(
         return HttpResponse.json({ message, reply }, { status: 201 });
       },
     ),
+
+    http.patch(`${apiUrl}/conversations/:id`, async ({ params, request }) => {
+      const conversation = db.conversations.find(({ id }) => id === params.id);
+      if (!conversation) {
+        return HttpResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 },
+        );
+      }
+      const { title, pinned } =
+        (await request.json()) as UpdateConversationRequest;
+      if (title !== undefined) {
+        const trimmed = title.trim();
+        if (!trimmed) {
+          return HttpResponse.json(
+            { error: 'A title is required' },
+            { status: 400 },
+          );
+        }
+        conversation.title = trimmed.slice(0, 80);
+      }
+      if (pinned !== undefined) conversation.pinned = pinned;
+      return HttpResponse.json(conversation);
+    }),
+
+    http.delete(`${apiUrl}/conversations/:id`, ({ params }) => {
+      const index = db.conversations.findIndex(({ id }) => id === params.id);
+      if (index === -1) {
+        return HttpResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 },
+        );
+      }
+      db.conversations.splice(index, 1);
+      db.messages = db.messages.filter((m) => m.conversationId !== params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
 
     http.put(`${apiUrl}/messages/:id/feedback`, async ({ params, request }) => {
       const message = db.messages.find(({ id }) => id === params.id);

@@ -111,4 +111,33 @@ describe('mock API', () => {
     ).toBe(Feedback.Down);
     expect((await rate('duplicate-charge-1')).status).toBe(404);
   });
+
+  it('renames and pins a conversation', async () => {
+    const response = await api('/conversations/export-pdf', {
+      method: 'PATCH',
+      body: JSON.stringify({ title: '  Exports  ', pinned: true }),
+    });
+
+    expect(await response.json()).toMatchObject({
+      title: 'Exports',
+      pinned: true,
+    });
+    expect(
+      (
+        await api('/conversations/export-pdf', {
+          method: 'PATCH',
+          body: JSON.stringify({ title: ' ' }),
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('deletes a conversation and its messages', async () => {
+    const response = await api('/conversations/export-pdf', {
+      method: 'DELETE',
+    });
+
+    expect(response.status).toBe(204);
+    expect((await api('/conversations/export-pdf/messages')).status).toBe(404);
+  });
 });
