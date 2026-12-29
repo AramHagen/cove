@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Non-secret defaults per environment, like Angular's environment files.
+!.env.development
+!.env.production
 
 # vercel
 .vercel
