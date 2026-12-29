@@ -115,6 +115,77 @@ describe('Composer', () => {
     expect(onVoiceInput).toHaveBeenCalledOnce();
   });
 
+  it('hides voice input where the browser can’t recognise speech', () => {
+    render(
+      <Composer
+        value=""
+        onValueChange={vi.fn()}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        onAttach={vi.fn()}
+        placeholder="Message Priya…"
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Voice input' })).toBeNull();
+  });
+
+  describe('while listening', () => {
+    function renderListening(value: string, interim: string) {
+      const onStopVoiceInput = vi.fn();
+      const view = render(
+        <Composer
+          value={value}
+          onValueChange={vi.fn()}
+          onSend={vi.fn()}
+          onStop={vi.fn()}
+          onAttach={vi.fn()}
+          onVoiceInput={vi.fn()}
+          onStopVoiceInput={onStopVoiceInput}
+          voice={{ listening: true, interim, levels: [0, 0.5, 1] }}
+          placeholder="Message Priya…"
+        />,
+      );
+      return { ...view, onStopVoiceInput };
+    }
+
+    it('says it is listening before any words arrive', () => {
+      renderListening('', '');
+
+      expect(screen.getByText('Listening…')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    });
+
+    it('shows settled words and the words still being recognised', () => {
+      const { container } = renderListening(
+        'I was charged twice',
+        'for my March',
+      );
+
+      // What's shown while listening; the text box underneath is hidden.
+      const live = container.querySelector('[aria-live="polite"]');
+      expect(live).toHaveTextContent('I was charged twice for my March');
+      expect(screen.getByText('for my March').tagName).toBe('EM');
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+    });
+
+    it('turns the mic into a pressed stop button', async () => {
+      const { onStopVoiceInput } = renderListening('', '');
+      const mic = screen.getByRole('button', { name: 'Voice input' });
+
+      expect(mic).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(mic);
+
+      expect(onStopVoiceInput).toHaveBeenCalledOnce();
+    });
+
+    it('has no accessibility violations', async () => {
+      const { container } = renderListening('Hi', 'there');
+
+      expect(await findA11yViolations(container)).toEqual([]);
+    });
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = render(<ControlledComposer initial="Hello" />);
 

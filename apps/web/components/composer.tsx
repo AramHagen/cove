@@ -18,7 +18,11 @@ interface ComposerProps {
   /** Stops the reply in progress. */
   onStop: () => void;
   onAttach: () => void;
-  onVoiceInput: () => void;
+  /** Starts voice input. Leave out where speech recognition isn't supported. */
+  onVoiceInput?: () => void;
+  onStopVoiceInput?: () => void;
+  /** While voice input is listening: words still being recognised and mic levels. */
+  voice?: { listening: boolean; interim: string; levels: readonly number[] };
   /** For example "Message Priya…". Also used as the field's accessible name. */
   placeholder: string;
 }
@@ -26,7 +30,8 @@ interface ComposerProps {
 /**
  * Figma "Composer": where the reader writes a message. Grows with the text up
  * to 120px, then scrolls. Enter sends; Shift+Enter starts a new line. Send is
- * disabled while the message is blank.
+ * disabled while the message is blank. While voice input listens, the words
+ * appear as they're recognised, with a waveform of the microphone level.
  */
 export function Composer({
   value,
@@ -36,9 +41,13 @@ export function Composer({
   onStop,
   onAttach,
   onVoiceInput,
+  onStopVoiceInput,
+  voice,
   placeholder,
 }: Readonly<ComposerProps>) {
   const canSend = !replying && value.trim() !== '';
+  const listening = voice?.listening ?? false;
+  const label = placeholder.replace(/[.…]+$/, '');
 
   const send = (event: FormEvent) => {
     event.preventDefault();
@@ -61,10 +70,29 @@ export function Composer({
   return (
     <form
       onSubmit={send}
-      className="relative rounded-3xl border border-border-strong bg-surface py-3 pl-2 hover:border-text has-[textarea:focus]:border-accent has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-accent"
+      className="relative rounded-3xl border border-border-strong bg-surface py-3 pl-2 hover:border-text has-[textarea:focus]:border-accent has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-accent data-listening:pb-12.5"
+      data-listening={listening || undefined}
     >
+      {listening && (
+        <p
+          aria-live="polite"
+          className="max-h-30 overflow-y-auto pr-4 pl-9 text-body-small whitespace-pre-wrap text-text"
+        >
+          {value}
+          {voice?.interim && (
+            <em className="text-text-muted">
+              {value ? ' ' : ''}
+              {voice.interim}
+            </em>
+          )}
+          {!value && !voice?.interim && (
+            <em className="text-text-muted">Listening…</em>
+          )}
+        </p>
+      )}
       <textarea
-        aria-label={placeholder.replace(/[.…]+$/, '')}
+        hidden={listening}
+        aria-label={label}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
@@ -80,13 +108,37 @@ export function Composer({
           onClick={onAttach}
         />
       </div>
+      {listening && (
+        // Decorative: "Listening…" and the words already say it's recording.
+        <div
+          aria-hidden
+          className="absolute right-23 bottom-1.25 left-13 flex h-9 items-center justify-end gap-0.75 overflow-hidden motion-reduce:hidden"
+        >
+          {voice?.levels.map((level, index) => (
+            <span
+              // Bars are positions in time, not items, so the index is the key.
+              key={index}
+              className="w-0.5 shrink-0 rounded-full bg-text-muted"
+              style={{ height: `${2 + Math.round(level * 14)}px` }}
+            />
+          ))}
+        </div>
+      )}
       <div className="absolute right-1.25 bottom-1.25 flex items-center gap-1.5">
-        <IconButton
-          label="Voice input"
-          icon={<Mic />}
-          size="lg"
-          onClick={onVoiceInput}
-        />
+        {onVoiceInput && (
+          // One toggle button, so keyboard focus stays on it and its name stays
+          // the same; screen readers announce it as pressed while listening.
+          // Pressed is Figma's StopRecording: the Selected look, a stop symbol.
+          <IconButton
+            label="Voice input"
+            icon={
+              listening ? <Square className="size-3! fill-current" /> : <Mic />
+            }
+            size="lg"
+            aria-pressed={listening}
+            onClick={listening ? onStopVoiceInput : onVoiceInput}
+          />
+        )}
         {replying ? (
           <IconButton
             label="Stop reply"
