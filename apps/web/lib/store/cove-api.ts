@@ -30,6 +30,13 @@ const baseQuery: BaseQueryFn<
   return fetchFromApi(args, api, extraOptions);
 };
 
+/** True when a request failed because it was aborted, e.g. by Stop. */
+function wasStopped(failure: unknown) {
+  return (
+    (failure as { error?: { name?: string } }).error?.name === 'AbortError'
+  );
+}
+
 /**
  * Everything the web app asks apps/api for. RTK Query caches each answer in
  * the store and tracks loading and errors, so components never fetch
@@ -116,8 +123,10 @@ export const coveApi = createApi({
               },
             ),
           );
-        } catch {
-          pending.undo();
+        } catch (failure) {
+          // Stopped by the reader: the message was sent, only the reply is
+          // dropped. Any other failure takes the message back out.
+          if (!wasStopped(failure)) pending.undo();
         }
       },
     }),
