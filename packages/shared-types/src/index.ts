@@ -10,8 +10,11 @@ export type MessageAuthor = 'ai' | 'user';
 /** The customer's rating of an AI reply. */
 export type Feedback = 'up' | 'down';
 
-/** Open: the AI is handling it. Escalated: someone from the team is on it. */
-export type ConversationStatus = 'open' | 'escalated';
+/**
+ * Open: the AI is handling it. Escalated: someone from the team is on it.
+ * Resolved: the customer's question was answered.
+ */
+export type ConversationStatus = 'open' | 'escalated' | 'resolved';
 
 /** What a conversation is about; matches the topic shortcuts. */
 export type ConversationTopic = 'billing' | 'account' | 'problem' | 'plans';
