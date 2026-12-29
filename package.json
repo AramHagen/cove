@@ -5,10 +5,12 @@
   "scripts": {
     "dev": "pnpm -r --parallel --if-present run dev",
     "build": "pnpm -r --if-present run build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "lint": "pnpm -r --if-present run lint",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "keywords": [],
@@ -23,5 +25,9 @@
   },
   "packageManager": "pnpm@12.31.0",
   "type": "module",
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1"
+  }
 }
