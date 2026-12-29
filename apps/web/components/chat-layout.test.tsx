@@ -48,6 +48,9 @@ function renderSidebar(collapsed = false, currentId?: string) {
         recent={recent}
         currentId={currentId}
         hrefFor={({ id }) => `/c/${id}`}
+        onRename={vi.fn()}
+        onTogglePin={vi.fn()}
+        onDelete={vi.fn()}
       />
     </Sidebar>,
   );

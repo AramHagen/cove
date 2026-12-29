@@ -1,8 +1,9 @@
 'use client';
 
-import { useParams, usePathname } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { ConversationList } from '@/components/conversation-list';
 import { Sidebar } from '@/components/sidebar';
+import { useConversationActions } from '@/hooks/use-conversation-actions';
 import { useConversations } from '@/hooks/use-conversations';
 
 /** The sidebar with the customer's conversations, marking the open one. */
@@ -11,7 +12,17 @@ export function SidebarContainer({
 }: Readonly<{ collapsed: boolean }>) {
   const pathname = usePathname();
   const { conversationId } = useParams<{ conversationId?: string }>();
+  const router = useRouter();
   const { pinned, recent, isLoading, isError, retry } = useConversations();
+  const { rename, setPinned, remove } = useConversationActions();
+
+  const deleteConversation = (id: string) => {
+    // Leaving a deleted conversation's page first avoids loading it again.
+    if (id === conversationId) router.push('/');
+    void remove(id).catch(() => {
+      // The sidebar puts it back; nothing else to undo.
+    });
+  };
 
   let list;
   if (isError) {
@@ -40,6 +51,9 @@ export function SidebarContainer({
         recent={recent}
         currentId={conversationId}
         hrefFor={({ id }) => `/c/${id}`}
+        onRename={(id, title) => void rename(id, title).catch(() => {})}
+        onTogglePin={(id, pinned) => void setPinned(id, pinned).catch(() => {})}
+        onDelete={deleteConversation}
       />
     );
   }
