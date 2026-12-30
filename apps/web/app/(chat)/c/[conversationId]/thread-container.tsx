@@ -42,9 +42,9 @@ export function ThreadContainer({
     );
   }
 
-  const copy = (messageId: string) => {
+  const copy = async (messageId: string) => {
     const message = messages.find(({ id }) => id === messageId);
-    if (message) void navigator.clipboard.writeText(message.text);
+    if (message) await navigator.clipboard.writeText(message.text);
   };
 
   const sendDraft = () => {
