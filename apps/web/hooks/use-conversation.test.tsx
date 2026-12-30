@@ -54,10 +54,13 @@ describe('useConversation', () => {
 
     await act(() => result.current.send('And to PDF?'));
 
+    // The cache takes the reply just after the request resolves.
+    await waitFor(() =>
+      expect(
+        result.current.messages.map(({ author }) => author).slice(-2),
+      ).toEqual([MessageAuthor.User, MessageAuthor.Ai]),
+    );
     expect(result.current.replyInProgress).toBe(false);
-    expect(
-      result.current.messages.map(({ author }) => author).slice(-2),
-    ).toEqual([MessageAuthor.User, MessageAuthor.Ai]);
   });
 
   it('keeps the message but drops the reply when stopped', async () => {
