@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { findA11yViolations } from '@/test/a11y';
 import { AccountMenu } from './account-menu';
 
-function renderMenu(collapsed = false) {
+function renderMenu(placement: 'sidebar' | 'header' = 'sidebar') {
   const handlers = {
     onSignOut: vi.fn(),
     onModeChange: vi.fn(),
@@ -13,7 +13,7 @@ function renderMenu(collapsed = false) {
   const view = render(
     <AccountMenu
       user={{ name: 'Aram Hagen', email: 'aram@cove.app' }}
-      collapsed={collapsed}
+      placement={placement}
       appearance={{
         modes: ['light', 'dark', 'system'],
         mode: 'system',
@@ -78,12 +78,28 @@ describe('AccountMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('keeps the name as the label when only the avatar shows', () => {
-    renderMenu(true);
+  it('shows only the avatar in the header, named for screen readers', () => {
+    renderMenu('header');
 
     const trigger = screen.getByRole('button', { name: 'Account: Aram Hagen' });
     expect(trigger).toHaveTextContent('AH');
-    expect(trigger).not.toHaveTextContent('Aram Hagen');
+    expect(screen.getByText('Account: Aram Hagen')).toHaveClass('sr-only');
+  });
+
+  it('opens from the header avatar and folds back up', async () => {
+    renderMenu('header');
+    const trigger = screen.getByRole('button', { name: 'Account: Aram Hagen' });
+
+    await userEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Account' })).toHaveTextContent(
+      'aram@cove.app',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Close account menu' }),
+    );
+
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+    expect(trigger).toHaveFocus();
   });
 
   it('has no accessibility violations when open', async () => {

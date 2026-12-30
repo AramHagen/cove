@@ -22,8 +22,12 @@ const FOOTER_HEIGHT = 38;
 
 interface AccountMenuProps {
   user: Pick<User, 'name' | 'email'>;
-  /** Collapsed sidebar: only the avatar shows; the name stays its label. */
-  collapsed?: boolean;
+  /**
+   * Where it lives: the sidebar footer, which the menu expands up out of, or
+   * the header while the sidebar is hidden, with only the avatar showing and
+   * the menu dropping down from it.
+   */
+  placement?: 'sidebar' | 'header';
   appearance: AppearanceMenuProps;
   onSignOut: () => void;
 }
@@ -35,28 +39,35 @@ interface AccountMenuProps {
  */
 export function AccountMenu({
   user,
-  collapsed = false,
+  placement = 'sidebar',
   appearance,
   onSignOut,
 }: Readonly<AccountMenuProps>) {
   const letters = initials(user.name);
+  const inHeader = placement === 'header';
 
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={collapsed ? `Account: ${user.name}` : undefined}
           className={cn(
-            'flex items-center gap-2 rounded-md p-1 text-left outline-none hover:bg-surface-alt focus-visible:shadow-focus',
-            // Open, the avatar's center lines up with the sidebar icons (36px).
-            collapsed ? 'justify-center' : 'w-full pr-2 pl-1.25',
+            'flex items-center gap-2 text-left outline-none focus-visible:shadow-focus',
+            // In the sidebar, the avatar's center lines up with the sidebar
+            // icons (36px). In the header it's as tall as the toggle, so the
+            // header keeps its height.
+            inHeader
+              ? 'rounded-full'
+              : 'w-full rounded-md p-1 pr-2 pl-1.25 hover:bg-surface-alt',
           )}
         >
-          <Avatar aria-hidden>
+          <Avatar aria-hidden className={inHeader ? 'size-7' : undefined}>
             <AvatarFallback>{letters}</AvatarFallback>
           </Avatar>
-          {!collapsed && (
+          {/* Named by text rather than aria-label, which would have to
+              include the initials it shows. */}
+          {inHeader && <span className="sr-only">Account: {user.name}</span>}
+          {!inHeader && (
             <>
               <span className="min-w-0 flex-1 truncate text-label-medium text-text">
                 {user.name}
@@ -70,12 +81,18 @@ export function AccountMenu({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        side="top"
-        align="start"
-        // Lie over the footer rather than above it, bottom edges aligned.
-        sideOffset={-FOOTER_HEIGHT}
+        side={inHeader ? 'bottom' : 'top'}
+        align={inHeader ? 'end' : 'start'}
+        // In the sidebar, lie over the footer rather than above it, bottom
+        // edges aligned, so it expands out of it.
+        sideOffset={inHeader ? 8 : -FOOTER_HEIGHT}
         aria-label="Account"
-        className="flex w-65 flex-col gap-3.5 data-open:slide-in-from-bottom-2"
+        className={cn(
+          'flex w-65 flex-col gap-3.5',
+          inHeader
+            ? 'data-open:slide-in-from-top-2'
+            : 'data-open:slide-in-from-bottom-2',
+        )}
       >
         <div className="flex items-center gap-2.5 py-0.5">
           <Avatar aria-hidden className="size-9">
@@ -88,9 +105,13 @@ export function AccountMenu({
               {user.email}
             </p>
           </div>
-          {/* Open, the chevron points down: it folds the menu back into the footer. */}
+          {/* The chevron points back to where the menu came from: down to the
+              footer, or up to the header. */}
           <PopoverClose asChild>
-            <IconButton label="Close account menu" icon={<ChevronDown />} />
+            <IconButton
+              label="Close account menu"
+              icon={inHeader ? <ChevronUp /> : <ChevronDown />}
+            />
           </PopoverClose>
         </div>
         <hr className="border-border" />

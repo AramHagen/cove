@@ -33,10 +33,12 @@ describe('useComposer', () => {
 });
 
 describe('useSidebar', () => {
-  it('collapses and expands', () => {
+  it('hides and shows the sidebar', () => {
     const { result } = renderHook(useSidebar, { wrapper: StoreWrapper });
 
     act(() => result.current.toggle());
-    expect(result.current.collapsed).toBe(true);
+    expect(result.current.hidden).toBe(true);
+    act(() => result.current.toggle());
+    expect(result.current.hidden).toBe(false);
   });
 });

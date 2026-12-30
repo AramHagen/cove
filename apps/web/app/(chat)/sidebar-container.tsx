@@ -8,9 +8,7 @@ import { useConversations } from '@/hooks/use-conversations';
 import { AccountMenuContainer } from './account-menu-container';
 
 /** The sidebar with the customer's conversations, marking the open one. */
-export function SidebarContainer({
-  collapsed,
-}: Readonly<{ collapsed: boolean }>) {
+export function SidebarContainer({ hidden }: Readonly<{ hidden: boolean }>) {
   const pathname = usePathname();
   const { conversationId } = useParams<{ conversationId?: string }>();
   const router = useRouter();
@@ -60,9 +58,9 @@ export function SidebarContainer({
 
   return (
     <Sidebar
-      collapsed={collapsed}
+      hidden={hidden}
       onNewConversation={pathname === '/'}
-      footer={<AccountMenuContainer collapsed={collapsed} />}
+      footer={<AccountMenuContainer placement="sidebar" />}
     >
       {list}
     </Sidebar>

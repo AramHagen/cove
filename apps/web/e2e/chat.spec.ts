@@ -209,6 +209,36 @@ test('shows the hand cursor on everything clickable, not on disabled buttons', a
   expect(await cursor('Rename', 'menuitem')).toBe('pointer');
 });
 
+test('hides the sidebar and keeps New conversation and the account in the header', async ({
+  page,
+}) => {
+  await page.goto('/c/duplicate-charge');
+  const sidebar = page.getByRole('navigation', { name: 'Conversations' });
+  await expect(sidebar).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sidebar' }).click();
+
+  await expect(sidebar).toBeHidden();
+  const account = page.getByRole('button', { name: 'Account: Aram Hagen' });
+  await expect(account).toBeVisible();
+  // Keyboard, as Next.js's dev-only indicator can sit over the top-right corner.
+  await account.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('dialog', { name: 'Account' });
+  await expect(menu).toContainText('aram@cove.app');
+  await menu.evaluate((el) =>
+    Promise.all(el.getAnimations().map(({ finished }) => finished)),
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: 'New conversation' }).click();
+  await expect(page).toHaveURL('/');
+  await page.getByRole('button', { name: 'Sidebar' }).click();
+  await expect(sidebar).toBeVisible();
+  await expect(account).toBeHidden();
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({

@@ -6,10 +6,10 @@ import { useSession } from '@/hooks/use-session';
 import { THEME_MODES, useTheme } from '@/hooks/use-theme';
 import { ACCENTS } from '@/lib/accent';
 
-/** The account menu in the sidebar footer, for the signed-in customer. */
+/** The signed-in customer's account menu, in the sidebar footer or the header. */
 export function AccountMenuContainer({
-  collapsed,
-}: Readonly<{ collapsed: boolean }>) {
+  placement,
+}: Readonly<{ placement: 'sidebar' | 'header' }>) {
   const router = useRouter();
   const { user, signOut } = useSession();
   const { mode, setMode, accent, setAccent } = useTheme();
@@ -19,7 +19,7 @@ export function AccountMenuContainer({
   return (
     <AccountMenu
       user={user}
-      collapsed={collapsed}
+      placement={placement}
       appearance={{
         modes: THEME_MODES,
         mode,
