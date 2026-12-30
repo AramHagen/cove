@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVoiceInput, WAVEFORM_BARS } from './use-voice-input';
 
@@ -112,5 +112,75 @@ describe('useVoiceInput', () => {
     unmount();
 
     expect(recognition().abort).toHaveBeenCalledOnce();
+  });
+
+  describe('microphone level', () => {
+    function fakeMicrophone(peak: number) {
+      const track = { stop: vi.fn() };
+      const close = vi.fn().mockResolvedValue(undefined);
+      class FakeAudioContext {
+        createAnalyser() {
+          return {
+            fftSize: 0,
+            getByteTimeDomainData: (samples: Uint8Array) =>
+              samples.fill(128 + peak),
+          };
+        }
+        createMediaStreamSource() {
+          return { connect: vi.fn() };
+        }
+        close = close;
+      }
+      vi.stubGlobal('AudioContext', FakeAudioContext);
+      vi.stubGlobal('requestAnimationFrame', (tick: FrameRequestCallback) =>
+        setTimeout(() => tick(performance.now() + 100), 0),
+      );
+      vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+      vi.stubGlobal('navigator', {
+        language: 'en-US',
+        mediaDevices: {
+          getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [track] }),
+        },
+      });
+      return { track, close };
+    }
+
+    it('turns the microphone level into waveform bars', async () => {
+      fakeMicrophone(32);
+      const { result } = renderHook(() => useVoiceInput(vi.fn()));
+
+      act(() => result.current.start());
+
+      await waitFor(() => expect(result.current.levels.at(-1)).toBe(0.5));
+      expect(result.current.levels).toHaveLength(WAVEFORM_BARS);
+    });
+
+    it('lets go of the microphone when listening stops', async () => {
+      const { track, close } = fakeMicrophone(64);
+      const { result } = renderHook(() => useVoiceInput(vi.fn()));
+      act(() => result.current.start());
+      await waitFor(() => expect(result.current.levels.at(-1)).toBe(1));
+
+      act(() => result.current.stop());
+
+      expect(track.stop).toHaveBeenCalled();
+      expect(close).toHaveBeenCalled();
+      expect(result.current.levels.every((level) => level === 0)).toBe(true);
+    });
+
+    it('keeps the waveform flat without microphone access', async () => {
+      vi.stubGlobal('navigator', {
+        language: 'en-US',
+        mediaDevices: {
+          getUserMedia: vi.fn().mockRejectedValue(new Error('denied')),
+        },
+      });
+      const { result } = renderHook(() => useVoiceInput(vi.fn()));
+
+      act(() => result.current.start());
+
+      await waitFor(() => expect(result.current.listening).toBe(true));
+      expect(result.current.levels.every((level) => level === 0)).toBe(true);
+    });
   });
 });

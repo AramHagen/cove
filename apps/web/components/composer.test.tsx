@@ -115,6 +115,20 @@ describe('Composer', () => {
     expect(onVoiceInput).toHaveBeenCalledOnce();
   });
 
+  it('hides attach when attachments aren’t available', () => {
+    render(
+      <Composer
+        value=""
+        onValueChange={vi.fn()}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        placeholder="Reply…"
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Attach a file' })).toBeNull();
+  });
+
   it('hides voice input where the browser can’t recognise speech', () => {
     render(
       <Composer

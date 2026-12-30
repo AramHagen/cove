@@ -3,6 +3,7 @@
 import { ArrowUp, Mic, Plus, Square } from 'lucide-react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
+import { cn } from '@/lib/utils';
 
 interface ComposerProps {
   /** The draft message. */
@@ -17,7 +18,8 @@ interface ComposerProps {
   replying?: boolean;
   /** Stops the reply in progress. */
   onStop: () => void;
-  onAttach: () => void;
+  /** Opens file attachment. Leave out to hide the button. */
+  onAttach?: () => void;
   /** Starts voice input. Leave out where speech recognition isn't supported. */
   onVoiceInput?: () => void;
   onStopVoiceInput?: () => void;
@@ -48,6 +50,8 @@ export function Composer({
   const canSend = !replying && value.trim() !== '';
   const listening = voice?.listening ?? false;
   const label = placeholder.replace(/[.…]+$/, '');
+  // Text starts after the attach button, or near the edge without one.
+  const inset = onAttach ? 'pl-9' : 'pl-3';
 
   const send = (event: FormEvent) => {
     event.preventDefault();
@@ -76,7 +80,10 @@ export function Composer({
       {listening && (
         <p
           aria-live="polite"
-          className="max-h-30 overflow-y-auto pr-4 pl-9 text-body-small whitespace-pre-wrap text-text"
+          className={cn(
+            'max-h-30 overflow-y-auto pr-4 text-body-small whitespace-pre-wrap text-text',
+            inset,
+          )}
         >
           {value}
           {voice?.interim && (
@@ -98,21 +105,29 @@ export function Composer({
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={sendOnEnter}
         rows={1}
-        className="block field-sizing-content max-h-30 w-full resize-none [scrollbar-width:thin] [scrollbar-color:var(--color-text-muted)_transparent] overflow-y-auto bg-transparent pr-21 pl-9 text-body-small text-text outline-none placeholder:text-text-muted"
+        className={cn(
+          'block field-sizing-content max-h-30 w-full resize-none [scrollbar-width:thin] [scrollbar-color:var(--color-text-muted)_transparent] overflow-y-auto bg-transparent pr-21 text-body-small text-text outline-none placeholder:text-text-muted',
+          inset,
+        )}
       />
-      <div className="absolute bottom-1.25 left-1.75">
-        <IconButton
-          label="Attach a file"
-          icon={<Plus />}
-          size="lg"
-          onClick={onAttach}
-        />
-      </div>
+      {onAttach && (
+        <div className="absolute bottom-1.25 left-1.75">
+          <IconButton
+            label="Attach a file"
+            icon={<Plus />}
+            size="lg"
+            onClick={onAttach}
+          />
+        </div>
+      )}
       {listening && (
         // Decorative: "Listening…" and the words already say it's recording.
         <div
           aria-hidden
-          className="absolute right-23 bottom-1.25 left-13 flex h-9 items-center justify-end gap-0.75 overflow-hidden motion-reduce:hidden"
+          className={cn(
+            'absolute right-23 bottom-1.25 flex h-9 items-center justify-end gap-0.75 overflow-hidden motion-reduce:hidden',
+            onAttach ? 'left-13' : 'left-3',
+          )}
         >
           {voice?.levels.map((level, index) => (
             <span

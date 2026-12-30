@@ -1,3 +1,4 @@
+import { MessageAuthor } from '@cove/shared-types';
 import type { ReactNode } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -6,8 +7,6 @@ import {
   MessageContent,
   MessageFooter,
 } from '@/components/ui/message';
-
-export type MessageAuthor = 'ai' | 'user';
 
 interface ChatMessageProps {
   author: MessageAuthor;
@@ -25,8 +24,8 @@ interface ChatMessageProps {
 // Which side a bubble is on doesn't reach screen readers, so each message
 // starts with who sent it.
 const AUTHOR_LABELS: Record<MessageAuthor, string> = {
-  ai: 'Cove AI said:',
-  user: 'You said:',
+  [MessageAuthor.Ai]: 'Cove AI said:',
+  [MessageAuthor.User]: 'You said:',
 };
 
 /** A message in the thread: AI replies on the left, the reader's on the right. */
@@ -36,7 +35,7 @@ export function ChatMessage({
   actions,
   actionsOnHover = false,
 }: Readonly<ChatMessageProps>) {
-  const isAi = author === 'ai';
+  const isAi = author === MessageAuthor.Ai;
 
   return (
     <Message align={isAi ? 'start' : 'end'}>

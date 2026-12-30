@@ -1,3 +1,4 @@
+import { Feedback, MessageAuthor } from '@cove/shared-types';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -5,13 +6,17 @@ import { findA11yViolations } from '@/test/a11y';
 import { ChatThread, type ThreadMessage } from './chat-thread';
 
 const messages: ThreadMessage[] = [
-  { id: 'm1', author: 'ai', text: 'I can see a duplicate charge of $49.' },
-  { id: 'm2', author: 'user', text: 'Why does it keep happening?' },
+  {
+    id: 'm1',
+    author: MessageAuthor.Ai,
+    text: 'I can see a duplicate charge of $49.',
+  },
+  { id: 'm2', author: MessageAuthor.User, text: 'Why does it keep happening?' },
   {
     id: 'm3',
-    author: 'ai',
+    author: MessageAuthor.Ai,
     text: "I'm escalating this to a specialist.",
-    feedback: 'up',
+    feedback: Feedback.Up,
   },
 ];
 
@@ -70,7 +75,7 @@ describe('ChatThread', () => {
       screen.getAllByRole('button', { name: 'Copy reply' })[1],
     );
 
-    expect(onFeedback).toHaveBeenCalledExactlyOnceWith('m1', 'up');
+    expect(onFeedback).toHaveBeenCalledExactlyOnceWith('m1', Feedback.Up);
     expect(onCopy).toHaveBeenCalledExactlyOnceWith('m3');
   });
 

@@ -13,6 +13,7 @@ const VARIANTS = {
 } as const;
 
 const SIZES = {
+  sm: 'size-7',
   md: 'size-8',
   lg: 'size-9',
 } as const;

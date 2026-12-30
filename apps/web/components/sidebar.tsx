@@ -1,0 +1,51 @@
+import { SquarePen } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { NavItem } from '@/components/ui/nav-item';
+import { cn } from '@/lib/utils';
+
+export const SIDEBAR_ID = 'sidebar';
+
+interface SidebarProps {
+  collapsed: boolean;
+  /** True on the new-conversation screen. */
+  onNewConversation: boolean;
+  /** The conversation list, or its loading or error state. */
+  children: ReactNode;
+}
+
+/**
+ * Figma "Sidebar": New conversation and the customer's conversations.
+ * Collapsed, only the New conversation icon shows.
+ */
+export function Sidebar({
+  collapsed,
+  onNewConversation,
+  children,
+}: Readonly<SidebarProps>) {
+  return (
+    <nav
+      id={SIDEBAR_ID}
+      aria-label="Conversations"
+      className={cn(
+        'flex shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-surface pt-5 pb-4',
+        collapsed ? 'w-14 items-center px-2.5' : 'w-75 px-4',
+      )}
+    >
+      <NavItem
+        href="/"
+        icon={<SquarePen />}
+        label="New conversation"
+        current={onNewConversation}
+        iconOnly={collapsed}
+      />
+      {!collapsed && (
+        <>
+          <h2 className="mt-3 mb-2 font-serif text-display-h3 text-text">
+            Conversations
+          </h2>
+          {children}
+        </>
+      )}
+    </nav>
+  );
+}

@@ -1,7 +1,8 @@
 'use client';
 
-import { ChatMessage, type MessageAuthor } from '@/components/chat-message';
-import { type Feedback, MessageActions } from '@/components/message-actions';
+import { type Feedback, type Message, MessageAuthor } from '@cove/shared-types';
+import { ChatMessage } from '@/components/chat-message';
+import { MessageActions } from '@/components/message-actions';
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -11,15 +12,9 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller';
 
-// What the thread needs to show a message. It moves to @cove/shared-types once
-// the API returns messages.
-export interface ThreadMessage {
-  id: string;
-  author: MessageAuthor;
-  text: string;
-  /** The reader's rating of an AI reply, or null if they haven't rated it. */
-  feedback?: Feedback | null;
-}
+/** The part of a Message the thread needs to show it. */
+export type ThreadMessage = Pick<Message, 'id' | 'author' | 'text'> &
+  Partial<Pick<Message, 'feedback'>>;
 
 interface ChatThreadProps {
   messages: readonly ThreadMessage[];
@@ -43,7 +38,7 @@ export function ChatThread({
   replyInProgress = false,
 }: Readonly<ChatThreadProps>) {
   const latestReplyId = messages.findLast(
-    (message) => message.author === 'ai',
+    (message) => message.author === MessageAuthor.Ai,
   )?.id;
 
   return (
@@ -57,13 +52,13 @@ export function ChatThread({
                 messageId={message.id}
                 // A new question scrolls to the top of the screen, so the
                 // reply that follows has room to stream in below it.
-                scrollAnchor={message.author === 'user'}
+                scrollAnchor={message.author === MessageAuthor.User}
               >
                 <ChatMessage
                   author={message.author}
                   actionsOnHover={message.id !== latestReplyId}
                   actions={
-                    message.author === 'ai' && (
+                    message.author === MessageAuthor.Ai && (
                       <MessageActions
                         feedback={message.feedback ?? null}
                         onFeedback={(feedback) =>

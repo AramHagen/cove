@@ -1,0 +1,238 @@
+import {
+  type Conversation,
+  ConversationStatus,
+  ConversationTopic,
+  type Message,
+  MessageAuthor,
+  type RateMessageRequest,
+  type SendMessageRequest,
+  type StartConversationRequest,
+  type UpdateConversationRequest,
+} from '@cove/shared-types';
+import { delay, http, HttpResponse } from 'msw';
+import { ARTICLES, POPULAR, SUGGESTED } from './articles';
+import type { MockDatabase } from './data';
+
+const TITLES: Record<ConversationTopic, string> = {
+  [ConversationTopic.Billing]: 'Billing & refunds',
+  [ConversationTopic.Account]: 'Account & sign-in',
+  [ConversationTopic.Problem]: 'Report a problem',
+  [ConversationTopic.Plans]: 'Plans & pricing',
+};
+
+const ESCALATION = /\b(person|human|agent|someone|again|second time)\b/i;
+
+/** A canned but plausible reply, so the UI can be tried without the AI. */
+function replyTo(text: string, topic: ConversationTopic | undefined): string {
+  if (ESCALATION.test(text)) {
+    return "I understand — I'm passing this to someone on our team. They'll pick it up here, and you'll get an email when they reply.";
+  }
+  switch (topic) {
+    case ConversationTopic.Billing:
+      return "I can help with that. I've pulled up your recent invoices — which charge looks wrong to you?";
+    case ConversationTopic.Account:
+      return 'Happy to help with your account. Are you able to sign in at the moment, or are you locked out?';
+    case ConversationTopic.Problem:
+      return "Sorry you've run into this. What were you doing when it happened, and which device are you on?";
+    case ConversationTopic.Plans:
+      return 'Sure — you’re on the monthly Pro plan. Would you like to compare it with the annual plan?';
+    default:
+      return 'Thanks for the details. Let me look into this for you — could you tell me a little more?';
+  }
+}
+
+/** The first line of a message, short enough for the conversation list. */
+function summarise(text: string, length = 60) {
+  const line = text.split('\n')[0].trim();
+  return line.length > length ? `${line.slice(0, length - 1)}…` : line;
+}
+
+interface HandlerOptions {
+  apiUrl: string;
+  /** How long the AI takes to reply. Zero in unit tests. */
+  replyDelay: number;
+}
+
+/**
+ * Request handlers that behave like apps/api, backed by an in-memory
+ * database. Asking for a person escalates the conversation.
+ */
+export function createHandlers(
+  db: MockDatabase,
+  { apiUrl, replyDelay }: HandlerOptions,
+) {
+  let nextId = 1;
+  const id = (prefix: string) =>
+    `${prefix}-${Date.now().toString(36)}-${nextId++}`;
+
+  const newMessage = (
+    conversationId: string,
+    author: Message['author'],
+    text: string,
+  ): Message => {
+    const message: Message = {
+      id: id('message'),
+      conversationId,
+      author,
+      text,
+      createdAt: new Date().toISOString(),
+      feedback: null,
+    };
+    db.messages.push(message);
+    return message;
+  };
+
+  const touch = (conversation: Conversation, text: string) => {
+    conversation.preview = summarise(text);
+    conversation.updatedAt = new Date().toISOString();
+    if (ESCALATION.test(text))
+      conversation.status = ConversationStatus.Escalated;
+  };
+
+  return [
+    http.get(`${apiUrl}/conversations`, () =>
+      HttpResponse.json(
+        [...db.conversations].sort((a, b) =>
+          b.updatedAt.localeCompare(a.updatedAt),
+        ),
+      ),
+    ),
+
+    http.get(`${apiUrl}/conversations/:id/messages`, ({ params }) => {
+      if (!db.conversations.some(({ id }) => id === params.id)) {
+        return HttpResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 },
+        );
+      }
+      return HttpResponse.json(
+        db.messages.filter((m) => m.conversationId === params.id),
+      );
+    }),
+
+    http.post(`${apiUrl}/conversations`, async ({ request }) => {
+      const { text, topic } =
+        (await request.json()) as StartConversationRequest;
+      const conversation: Conversation = {
+        id: id('conversation'),
+        title: topic ? TITLES[topic] : summarise(text, 40),
+        topic: topic ?? ConversationTopic.Problem,
+        status: ConversationStatus.Open,
+        pinned: false,
+        preview: '',
+        updatedAt: new Date().toISOString(),
+      };
+      db.conversations.push(conversation);
+      const message = newMessage(conversation.id, MessageAuthor.User, text);
+      touch(conversation, text);
+      await delay(replyDelay);
+      const reply = newMessage(
+        conversation.id,
+        MessageAuthor.Ai,
+        replyTo(text, topic),
+      );
+      return HttpResponse.json(
+        { conversation, messages: [message, reply] },
+        { status: 201 },
+      );
+    }),
+
+    http.post(
+      `${apiUrl}/conversations/:id/messages`,
+      async ({ params, request }) => {
+        const conversation = db.conversations.find(
+          ({ id }) => id === params.id,
+        );
+        if (!conversation) {
+          return HttpResponse.json(
+            { error: 'Conversation not found' },
+            { status: 404 },
+          );
+        }
+        const { text } = (await request.json()) as SendMessageRequest;
+        const message = newMessage(conversation.id, MessageAuthor.User, text);
+        touch(conversation, text);
+        await delay(replyDelay);
+        const reply = newMessage(
+          conversation.id,
+          MessageAuthor.Ai,
+          replyTo(text, conversation.topic),
+        );
+        return HttpResponse.json({ message, reply }, { status: 201 });
+      },
+    ),
+
+    http.patch(`${apiUrl}/conversations/:id`, async ({ params, request }) => {
+      const conversation = db.conversations.find(({ id }) => id === params.id);
+      if (!conversation) {
+        return HttpResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 },
+        );
+      }
+      const { title, pinned } =
+        (await request.json()) as UpdateConversationRequest;
+      if (title !== undefined) {
+        const trimmed = title.trim();
+        if (!trimmed) {
+          return HttpResponse.json(
+            { error: 'A title is required' },
+            { status: 400 },
+          );
+        }
+        conversation.title = trimmed.slice(0, 80);
+      }
+      if (pinned !== undefined) conversation.pinned = pinned;
+      return HttpResponse.json(conversation);
+    }),
+
+    http.delete(`${apiUrl}/conversations/:id`, ({ params }) => {
+      const index = db.conversations.findIndex(({ id }) => id === params.id);
+      if (index === -1) {
+        return HttpResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 },
+        );
+      }
+      db.conversations.splice(index, 1);
+      db.messages = db.messages.filter((m) => m.conversationId !== params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
+    http.get(`${apiUrl}/articles`, () =>
+      HttpResponse.json(ARTICLES.filter(({ id }) => POPULAR.includes(id))),
+    ),
+
+    http.get(`${apiUrl}/articles/:id`, ({ params }) => {
+      const article = ARTICLES.find(({ id }) => id === params.id);
+      return article
+        ? HttpResponse.json(article)
+        : HttpResponse.json({ error: 'Article not found' }, { status: 404 });
+    }),
+
+    http.get(`${apiUrl}/conversations/:id/articles`, ({ params }) => {
+      const conversation = db.conversations.find(({ id }) => id === params.id);
+      if (!conversation) {
+        return HttpResponse.json(
+          { error: 'Conversation not found' },
+          { status: 404 },
+        );
+      }
+      const ids = SUGGESTED[conversation.topic];
+      return HttpResponse.json(
+        ids.map((id) => ARTICLES.find((article) => article.id === id)),
+      );
+    }),
+
+    http.put(`${apiUrl}/messages/:id/feedback`, async ({ params, request }) => {
+      const message = db.messages.find(({ id }) => id === params.id);
+      if (message?.author !== MessageAuthor.Ai) {
+        return HttpResponse.json({ error: 'Reply not found' }, { status: 404 });
+      }
+      message.feedback = (
+        (await request.json()) as RateMessageRequest
+      ).feedback;
+      return HttpResponse.json(message);
+    }),
+  ];
+}

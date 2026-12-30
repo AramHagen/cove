@@ -1,3 +1,4 @@
+import { MessageAuthor } from '@cove/shared-types';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { findA11yViolations } from '@/test/a11y';
@@ -7,8 +8,10 @@ describe('ChatMessage', () => {
   it('tells screen readers who sent each message', () => {
     render(
       <>
-        <ChatMessage author="ai">How can I help?</ChatMessage>
-        <ChatMessage author="user">My card was charged twice.</ChatMessage>
+        <ChatMessage author={MessageAuthor.Ai}>How can I help?</ChatMessage>
+        <ChatMessage author={MessageAuthor.User}>
+          My card was charged twice.
+        </ChatMessage>
       </>,
     );
 
@@ -19,8 +22,10 @@ describe('ChatMessage', () => {
   it('puts AI replies on the left with an avatar and the reader on the right', () => {
     const { container } = render(
       <>
-        <ChatMessage author="ai">How can I help?</ChatMessage>
-        <ChatMessage author="user">My card was charged twice.</ChatMessage>
+        <ChatMessage author={MessageAuthor.Ai}>How can I help?</ChatMessage>
+        <ChatMessage author={MessageAuthor.User}>
+          My card was charged twice.
+        </ChatMessage>
       </>,
     );
 
@@ -34,10 +39,13 @@ describe('ChatMessage', () => {
   it('shows actions under the bubble only when given', () => {
     render(
       <>
-        <ChatMessage author="ai" actions={<button type="button">Copy</button>}>
+        <ChatMessage
+          author={MessageAuthor.Ai}
+          actions={<button type="button">Copy</button>}
+        >
           How can I help?
         </ChatMessage>
-        <ChatMessage author="user">Thanks</ChatMessage>
+        <ChatMessage author={MessageAuthor.User}>Thanks</ChatMessage>
       </>,
     );
 
@@ -47,7 +55,7 @@ describe('ChatMessage', () => {
   it('keeps hover-only actions reachable by keyboard and screen readers', () => {
     render(
       <ChatMessage
-        author="ai"
+        author={MessageAuthor.Ai}
         actions={<button type="button">Copy</button>}
         actionsOnHover
       >
@@ -65,7 +73,7 @@ describe('ChatMessage', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = render(
-      <ChatMessage author="ai">How can I help?</ChatMessage>,
+      <ChatMessage author={MessageAuthor.Ai}>How can I help?</ChatMessage>,
     );
 
     expect(await findA11yViolations(container)).toEqual([]);
