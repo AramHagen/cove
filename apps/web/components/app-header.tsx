@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { SIDEBAR_ID } from '@/components/sidebar';
 import { IconButton } from '@/components/ui/icon-button';
 import { Tooltip } from '@/components/ui/tooltip';
+import { CoveLogo } from '@/components/cove-logo';
 
 interface AppHeaderProps {
   sidebarHidden: boolean;
@@ -57,7 +58,7 @@ export function AppHeader({
         href="/"
         className="flex items-center gap-2.5 rounded-md outline-none focus-visible:shadow-focus"
       >
-        <span aria-hidden className="size-7 rounded-md bg-accent" />
+        <CoveLogo className="size-7 text-accent" />
         <span className="font-serif text-display-h3 text-text">Cove</span>
       </Link>
       {sidebarHidden && account && <div className="ml-auto">{account}</div>}

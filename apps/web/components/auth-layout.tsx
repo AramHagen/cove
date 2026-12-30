@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CoveLogo } from '@/components/cove-logo';
 
 interface AuthLayoutProps {
   title: string;
@@ -21,7 +22,7 @@ export function AuthLayout({
           href="/sign-in"
           className="flex items-center gap-2.5 rounded-md outline-none focus-visible:shadow-focus"
         >
-          <span aria-hidden className="size-7 rounded-md bg-accent" />
+          <CoveLogo className="size-7 text-accent" />
           <span className="font-serif text-display-h3 text-text">Cove</span>
         </Link>
       </header>
