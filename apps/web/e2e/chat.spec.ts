@@ -239,6 +239,25 @@ test('hides the sidebar and keeps New conversation and the account in the header
   await expect(account).toBeHidden();
 });
 
+test('hides the knowledge base and brings it back with the article open', async ({
+  page,
+}) => {
+  await page.goto('/c/upload-crash');
+  const panel = page.getByRole('complementary', { name: 'Knowledge base' });
+  await panel.getByRole('button', { name: /Fixing failed uploads/ }).click();
+  const toggle = page.getByRole('button', { name: 'Knowledge base' });
+
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await toggle.click();
+  await expect(
+    panel.getByRole('heading', { level: 2, name: 'Fixing failed uploads' }),
+  ).toBeVisible();
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({

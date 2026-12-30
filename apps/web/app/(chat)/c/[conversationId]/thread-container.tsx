@@ -7,6 +7,7 @@ import { Composer } from '@/components/composer';
 import { ConversationHeader } from '@/components/conversation-header';
 import { useComposer } from '@/hooks/use-composer';
 import { useConversation } from '@/hooks/use-conversation';
+import { useKnowledgeBasePanel } from '@/hooks/use-knowledge-base';
 import { useVoiceInput } from '@/hooks/use-voice-input';
 import { KnowledgeBaseContainer } from '../../knowledge-base-container';
 
@@ -19,6 +20,7 @@ export function ThreadContainer({
     useConversation(conversationId);
   const composer = useComposer(conversationId);
   const voice = useVoiceInput(composer.append);
+  const knowledgeBase = useKnowledgeBasePanel();
 
   if (isError) {
     return (
@@ -58,7 +60,15 @@ export function ThreadContainer({
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         {conversation && <title>{`${conversation.title} | Cove`}</title>}
-        {conversation && <ConversationHeader conversation={conversation} />}
+        {conversation && (
+          <ConversationHeader
+            conversation={conversation}
+            knowledgeBase={{
+              hidden: knowledgeBase.hidden,
+              onToggle: knowledgeBase.toggle,
+            }}
+          />
+        )}
         <div className="min-h-0 flex-1">
           <ChatThread
             messages={messages}
@@ -81,7 +91,10 @@ export function ThreadContainer({
           />
         </div>
       </div>
-      <KnowledgeBaseContainer conversationId={conversationId} />
+      <KnowledgeBaseContainer
+        conversationId={conversationId}
+        hidden={knowledgeBase.hidden}
+      />
     </div>
   );
 }

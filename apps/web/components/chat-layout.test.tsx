@@ -187,6 +187,34 @@ describe('ConversationHeader', () => {
     expect(screen.getByText('Escalated')).toBeVisible();
   });
 
+  it('shows or hides the knowledge base', async () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <ConversationHeader
+        conversation={conversation({})}
+        knowledgeBase={{ hidden: false, onToggle }}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Knowledge base' });
+
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-controls', 'knowledge-base');
+    await userEvent.hover(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Hide knowledge base',
+    );
+    await userEvent.click(button);
+    expect(onToggle).toHaveBeenCalledOnce();
+
+    rerender(
+      <ConversationHeader
+        conversation={conversation({})}
+        knowledgeBase={{ hidden: true, onToggle }}
+      />,
+    );
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('describes each status', () => {
     const describe = (
       status: ConversationStatus,

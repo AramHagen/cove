@@ -9,6 +9,8 @@ interface ChatState {
   /** Unsent text per conversation, so switching chats keeps each draft. */
   drafts: Record<string, string>;
   sidebarCollapsed: boolean;
+  /** The knowledge-base panel beside conversations, hidden by the reader. */
+  knowledgeBaseHidden: boolean;
   /** The article open in the knowledge-base panel, per conversation. */
   openArticles: Record<string, string>;
 }
@@ -16,6 +18,7 @@ interface ChatState {
 const initialState: ChatState = {
   drafts: {},
   sidebarCollapsed: false,
+  knowledgeBaseHidden: false,
   openArticles: {},
 };
 
@@ -31,6 +34,9 @@ export const chatSlice = createSlice({
     },
     sidebarToggled(state) {
       state.sidebarCollapsed = !state.sidebarCollapsed;
+    },
+    knowledgeBaseToggled(state) {
+      state.knowledgeBaseHidden = !state.knowledgeBaseHidden;
     },
     articleOpened(
       state,
@@ -53,6 +59,7 @@ export const chatSlice = createSlice({
   selectors: {
     selectDraft: (state, key: string) => state.drafts[key] ?? '',
     selectSidebarCollapsed: (state) => state.sidebarCollapsed,
+    selectKnowledgeBaseHidden: (state) => state.knowledgeBaseHidden,
     selectOpenArticle: (state, key: string): string | undefined =>
       state.openArticles[key],
   },
@@ -63,7 +70,12 @@ export const {
   articleOpened,
   draftChanged,
   draftCleared,
+  knowledgeBaseToggled,
   sidebarToggled,
 } = chatSlice.actions;
-export const { selectDraft, selectOpenArticle, selectSidebarCollapsed } =
-  chatSlice.selectors;
+export const {
+  selectDraft,
+  selectKnowledgeBaseHidden,
+  selectOpenArticle,
+  selectSidebarCollapsed,
+} = chatSlice.selectors;

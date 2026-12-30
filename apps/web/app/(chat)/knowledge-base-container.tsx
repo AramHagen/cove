@@ -6,12 +6,14 @@ import { useArticle, useKnowledgeBase } from '@/hooks/use-knowledge-base';
 /** The knowledge-base panel beside a conversation, with suggested articles. */
 export function KnowledgeBaseContainer({
   conversationId,
-}: Readonly<{ conversationId: string }>) {
+  hidden,
+}: Readonly<{ conversationId: string; hidden: boolean }>) {
   const kb = useKnowledgeBase(conversationId, conversationId);
   const { article, isLoading } = useArticle(kb.openArticleId);
 
   return (
     <KnowledgeBasePanel
+      hidden={hidden}
       description="Suggested articles for this conversation"
       articles={kb.articles}
       isLoading={kb.isLoading}

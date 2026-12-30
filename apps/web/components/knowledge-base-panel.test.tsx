@@ -51,6 +51,29 @@ describe('KnowledgeBasePanel', () => {
     expect(onOpen).toHaveBeenCalledExactlyOnceWith('payment-failed');
   });
 
+  it('can be hidden while keeping what it shows', () => {
+    const { rerender, container } = renderPanel(articles[0]);
+
+    rerender(
+      <KnowledgeBasePanel
+        hidden
+        description="Suggested articles for this conversation"
+        articles={articles}
+        isLoading={false}
+        isError={false}
+        openArticle={articles[0]}
+        backLabel="Suggested articles"
+        onOpen={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(container.querySelector('aside')).toHaveTextContent(
+      articles[0].title,
+    );
+  });
+
   it('shows an open article and starts reading at its title', () => {
     renderPanel(articles[0]);
 

@@ -5,6 +5,8 @@ import { useCallback } from 'react';
 import {
   articleClosed,
   articleOpened,
+  knowledgeBaseToggled,
+  selectKnowledgeBaseHidden,
   selectOpenArticle,
 } from '@/lib/store/chat-slice';
 import { coveApi } from '@/lib/store/cove-api';
@@ -44,6 +46,17 @@ export function useKnowledgeBase(key: string, conversationId?: string) {
   );
 
   return { articles: data, isLoading, isError, openArticleId, open, close };
+}
+
+/** Whether the knowledge-base panel beside conversations is hidden. */
+export function useKnowledgeBasePanel() {
+  const hidden = useAppSelector(selectKnowledgeBaseHidden);
+  const dispatch = useAppDispatch();
+  const toggle = useCallback(
+    () => dispatch(knowledgeBaseToggled()),
+    [dispatch],
+  );
+  return { hidden, toggle };
 }
 
 /** One article, loaded when it's opened. */

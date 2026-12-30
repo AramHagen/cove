@@ -5,7 +5,14 @@ import { ChevronLeft } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { ArticleCard, articleCardId } from '@/components/article-card';
 
+export const KNOWLEDGE_BASE_ID = 'knowledge-base';
+
 interface KnowledgeBasePanelProps {
+  /**
+   * Hidden by the reader; it stays mounted, keeping the open article and
+   * where they'd scrolled to.
+   */
+  hidden?: boolean;
   /** e.g. "Suggested articles for this conversation". */
   description: string;
   articles: readonly Article[];
@@ -68,6 +75,7 @@ function ArticleView({
  * from them. Back returns to the list with focus on the card that was read.
  */
 export function KnowledgeBasePanel({
+  hidden = false,
   description,
   articles,
   isLoading,
@@ -132,6 +140,8 @@ export function KnowledgeBasePanel({
 
   return (
     <aside
+      id={KNOWLEDGE_BASE_ID}
+      hidden={hidden}
       aria-label="Knowledge base"
       className="flex w-75 shrink-0 flex-col gap-2.5 overflow-y-auto border-l border-border bg-surface px-4 py-5"
     >

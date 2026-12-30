@@ -3,6 +3,7 @@ import {
   chatSlice,
   draftChanged,
   draftCleared,
+  knowledgeBaseToggled,
   NEW_CONVERSATION,
   selectDraft,
   selectSidebarCollapsed,
@@ -34,6 +35,15 @@ describe('chatSlice', () => {
 
     expect(state.sidebarCollapsed).toBe(true);
     expect(reduce(state, sidebarToggled()).sidebarCollapsed).toBe(false);
+  });
+
+  it('hides and shows the knowledge base', () => {
+    const state = reduce(undefined, knowledgeBaseToggled());
+
+    expect(state.knowledgeBaseHidden).toBe(true);
+    expect(reduce(state, knowledgeBaseToggled()).knowledgeBaseHidden).toBe(
+      false,
+    );
   });
 
   it('is part of the store, with an empty draft by default', () => {
