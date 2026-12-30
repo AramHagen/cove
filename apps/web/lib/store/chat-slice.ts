@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { coveApi } from './cove-api';
 
 /** Draft key for the composer on the new-conversation screen. */
 export const NEW_CONVERSATION = 'new';
@@ -40,6 +41,14 @@ export const chatSlice = createSlice({
     articleClosed(state, action: PayloadAction<string>) {
       delete state.openArticles[action.payload];
     },
+  },
+  // Signing out forgets drafts and open articles, so the next person on this
+  // computer starts clean.
+  extraReducers: (builder) => {
+    builder.addMatcher(
+      coveApi.endpoints.signOut.matchFulfilled,
+      () => initialState,
+    );
   },
   selectors: {
     selectDraft: (state, key: string) => state.drafts[key] ?? '',

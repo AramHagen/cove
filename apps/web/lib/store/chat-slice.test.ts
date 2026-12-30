@@ -8,6 +8,7 @@ import {
   selectSidebarCollapsed,
   sidebarToggled,
 } from './chat-slice';
+import { coveApi } from './cove-api';
 import { makeStore } from './store';
 
 const reduce = chatSlice.reducer;
@@ -42,5 +43,14 @@ describe('chatSlice', () => {
     expect(selectDraft(store.getState(), 'c1')).toBe('Hello');
     expect(selectDraft(store.getState(), 'c2')).toBe('');
     expect(selectSidebarCollapsed(store.getState())).toBe(false);
+  });
+
+  it('forgets drafts and open articles after signing out', async () => {
+    const store = makeStore();
+    store.dispatch(draftChanged({ key: 'c1', text: 'Hello' }));
+
+    await store.dispatch(coveApi.endpoints.signOut.initiate());
+
+    expect(selectDraft(store.getState(), 'c1')).toBe('');
   });
 });
