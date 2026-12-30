@@ -4,7 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '@/lib/environment';
-import { mockServer } from '@/test/mock-server';
+import { memorySession } from '@/mocks/session';
+import { freshMockHandlers, mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
 import ConversationPage from './c/[conversationId]/page';
 import { ChatShell } from './chat-shell';
@@ -14,12 +15,13 @@ import NewConversationPage from './page';
 // The real store and mock API; only Next.js's router is stood in for.
 const navigation = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   pathname: '/',
   params: {} as { conversationId?: string },
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: navigation.push }),
+  useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
   usePathname: () => navigation.pathname,
   useParams: () => navigation.params,
 }));
@@ -30,7 +32,10 @@ function at(pathname: string, conversationId?: string) {
 }
 
 beforeEach(() => at('/'));
-afterEach(() => navigation.push.mockReset());
+afterEach(() => {
+  navigation.push.mockReset();
+  navigation.replace.mockReset();
+});
 
 const renderWithStore = (ui: React.ReactNode) =>
   render(ui, { wrapper: StoreWrapper });
@@ -141,6 +146,21 @@ describe('chat shell', () => {
     expect(navigation.push).toHaveBeenCalledWith('/');
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: /^Exports/ })).toBeNull(),
+    );
+  });
+});
+
+describe('signed out', () => {
+  it('sends the reader to sign in', async () => {
+    mockServer.resetHandlers(...freshMockHandlers(memorySession(null)));
+    renderWithStore(
+      <ChatLayout params={Promise.resolve({})}>
+        <p>Page content</p>
+      </ChatLayout>,
+    );
+
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledWith('/sign-in'),
     );
   });
 });

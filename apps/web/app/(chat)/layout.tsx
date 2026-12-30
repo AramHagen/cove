@@ -1,6 +1,14 @@
 import { ChatShell } from './chat-shell';
+import { RequireSession } from './require-session';
 
-/** Every chat page shares the top bar and the conversation sidebar. */
+/**
+ * Every chat page is for signed-in customers and shares the top bar and the
+ * conversation sidebar.
+ */
 export default function ChatLayout({ children }: LayoutProps<'/'>) {
-  return <ChatShell>{children}</ChatShell>;
+  return (
+    <RequireSession>
+      <ChatShell>{children}</ChatShell>
+    </RequireSession>
+  );
 }
