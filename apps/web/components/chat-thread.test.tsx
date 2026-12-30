@@ -104,6 +104,37 @@ describe('ChatThread', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers no actions on a reply still being written or stopped part-way', () => {
+    const { container } = render(
+      <ChatThread
+        messages={[
+          { id: 'm1', author: MessageAuthor.User, text: 'Hi' },
+          {
+            id: 'stopped-1',
+            author: MessageAuthor.Ai,
+            text: 'Happy',
+            stopped: true,
+          },
+          { id: 'm2', author: MessageAuthor.User, text: 'Again' },
+          {
+            id: 'streaming-c1',
+            author: MessageAuthor.Ai,
+            text: 'Happy to',
+            streaming: true,
+          },
+        ]}
+        onFeedback={vi.fn()}
+        onCopy={vi.fn()}
+        replyInProgress
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Good reply' })).toBeNull();
+    expect(container.querySelector('[data-streaming]')).toHaveTextContent(
+      'Happy to',
+    );
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderThread();
 

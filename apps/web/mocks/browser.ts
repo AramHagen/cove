@@ -8,7 +8,7 @@ import { browserSession } from './session';
 export const worker = setupWorker(
   ...createHandlers(createMockDatabase(), {
     apiUrl: environment.apiUrl,
-    replyDelay: 900,
+    replyTiming: { thinking: 700, perWord: 45 },
     session: browserSession(),
   }),
 );

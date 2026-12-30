@@ -1,8 +1,9 @@
-import { Feedback, MessageAuthor } from '@cove/shared-types';
+import { Feedback, MessageAuthor, ReplyEvent } from '@cove/shared-types';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { environment } from '@/lib/environment';
+import { formatEvent } from '@/lib/sse';
 import { mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
 import { useConversation } from './use-conversation';
@@ -22,6 +23,26 @@ function replyWith(response: 'never' | 'error') {
       if (response === 'error') return HttpResponse.json({}, { status: 500 });
       await delay('infinite');
       return HttpResponse.json({});
+    }),
+  );
+}
+
+/** A reply that writes "Happy to " and then waits, until the test stops it. */
+function replyThatHangs() {
+  mockServer.use(
+    http.post(`${environment.apiUrl}/conversations/:id/reply`, () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              formatEvent(ReplyEvent.Delta, { text: 'Happy to ' }),
+            ),
+          );
+        },
+      });
+      return new HttpResponse(stream, {
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
     }),
   );
 }
@@ -54,26 +75,94 @@ describe('useConversation', () => {
 
     await act(() => result.current.send('And to PDF?'));
 
-    // The cache takes the reply just after the request resolves.
-    await waitFor(() =>
-      expect(
-        result.current.messages.map(({ author }) => author).slice(-2),
-      ).toEqual([MessageAuthor.User, MessageAuthor.Ai]),
-    );
-    expect(result.current.replyInProgress).toBe(false);
+    // The reply streams in after the message is saved.
+    await waitFor(() => expect(result.current.replyInProgress).toBe(false));
+    expect(result.current.messages.slice(-2)).toMatchObject([
+      { author: MessageAuthor.User, text: 'And to PDF?' },
+      {
+        author: MessageAuthor.Ai,
+        text: expect.stringMatching(/^Happy to help/),
+      },
+    ]);
+    expect(result.current.messages.at(-1)?.streaming).toBeUndefined();
   });
 
-  it('keeps the message but drops the reply when stopped', async () => {
-    replyWith('never');
+  it('shows the reply growing while it streams', async () => {
+    replyThatHangs();
     const { result } = await renderLoaded();
 
     act(() => void result.current.send('And to PDF?'));
-    await waitFor(() => expect(result.current.replyInProgress).toBe(true));
+
+    await waitFor(() =>
+      expect(result.current.messages.at(-1)).toMatchObject({
+        author: MessageAuthor.Ai,
+        text: 'Happy to ',
+        streaming: true,
+      }),
+    );
+    expect(result.current.replyInProgress).toBe(true);
+  });
+
+  it('keeps what was written when the reply is stopped', async () => {
+    replyThatHangs();
+    const { result } = await renderLoaded();
+    act(() => void result.current.send('And to PDF?'));
+    await waitFor(() =>
+      expect(result.current.messages.at(-1)?.text).toBe('Happy to '),
+    );
+
     act(() => result.current.stop());
 
     await waitFor(() => expect(result.current.replyInProgress).toBe(false));
-    expect(result.current.messages).toHaveLength(3);
-    expect(result.current.messages.at(-1)?.text).toBe('And to PDF?');
+    expect(result.current.messages.at(-1)).toMatchObject({
+      author: MessageAuthor.Ai,
+      text: 'Happy to',
+      stopped: true,
+    });
+  });
+
+  it('starts no reply when stopped while the message is still sending', async () => {
+    mockServer.use(
+      http.post(
+        `${environment.apiUrl}/conversations/:id/messages`,
+        async ({ request }) => {
+          await delay(50);
+          const { text } = (await request.json()) as { text: string };
+          return HttpResponse.json(
+            { message: { id: 'm9', conversationId: ID, author: 'user', text } },
+            { status: 201 },
+          );
+        },
+      ),
+    );
+    const { result } = await renderLoaded();
+
+    let sending: Promise<void> = Promise.resolve();
+    act(() => {
+      sending = result.current.send('And to PDF?');
+    });
+    act(() => result.current.stop());
+    await act(() => sending);
+
+    expect(result.current.replyInProgress).toBe(false);
+    expect(result.current.messages.at(-1)?.author).toBe(MessageAuthor.User);
+  });
+
+  it('removes the reply if it fails to stream', async () => {
+    mockServer.use(
+      http.post(`${environment.apiUrl}/conversations/:id/reply`, () =>
+        HttpResponse.json({ error: 'Down' }, { status: 503 }),
+      ),
+    );
+    const { result } = await renderLoaded();
+
+    await act(() => result.current.send('And to PDF?'));
+
+    await waitFor(() => expect(result.current.replyInProgress).toBe(false));
+    expect(result.current.messages.at(-1)).toMatchObject({
+      author: MessageAuthor.User,
+      text: 'And to PDF?',
+    });
   });
 
   it('takes the message back out if sending fails', async () => {
