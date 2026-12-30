@@ -225,8 +225,10 @@ describe('conversation page', () => {
     await userEvent.type(reply, 'And to PDF?{Enter}');
 
     expect(reply).toHaveValue('');
-    expect(await screen.findByText('And to PDF?')).toBeVisible();
+    // Wait for the answer first: until then the message shown is the instant
+    // copy, which the saved message replaces when the server replies.
     expect(await screen.findByText(/Are you able to sign in/)).toBeVisible();
+    expect(screen.getByText('And to PDF?')).toBeVisible();
   });
 
   it('rates and copies a reply', async () => {
