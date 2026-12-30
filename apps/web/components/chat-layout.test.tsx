@@ -130,6 +130,22 @@ describe('AppHeader', () => {
 
     expect(onToggleSidebar).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    [false, 'Close sidebar'],
+    [true, 'Open sidebar'],
+  ])(
+    'with the sidebar collapsed: %s, the tooltip says %s',
+    async (collapsed, tip) => {
+      render(
+        <AppHeader sidebarCollapsed={collapsed} onToggleSidebar={vi.fn()} />,
+      );
+
+      await userEvent.hover(screen.getByRole('button', { name: 'Sidebar' }));
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(tip);
+    },
+  );
 });
 
 describe('ConversationHeader', () => {

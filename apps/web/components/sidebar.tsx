@@ -31,7 +31,10 @@ export function Sidebar({
       aria-label="Conversations"
       className={cn(
         'flex shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-surface pt-5 pb-4',
-        collapsed ? 'w-14 items-center px-2.5' : 'w-75 px-4',
+        // Icons sit 36px from the left, open or collapsed, under the header's
+        // sidebar toggle, so they don't move when the sidebar collapses (72px
+        // plus the 1px border).
+        collapsed ? 'w-18.25 items-center px-4.5' : 'w-75 px-4',
       )}
     >
       <NavItem

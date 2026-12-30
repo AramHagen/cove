@@ -2,6 +2,7 @@ import { PanelLeft } from 'lucide-react';
 import Link from 'next/link';
 import { SIDEBAR_ID } from '@/components/sidebar';
 import { IconButton } from '@/components/ui/icon-button';
+import { Tooltip } from '@/components/ui/tooltip';
 
 interface AppHeaderProps {
   sidebarCollapsed: boolean;
@@ -14,15 +15,21 @@ export function AppHeader({
   onToggleSidebar,
 }: Readonly<AppHeaderProps>) {
   return (
-    <header className="flex shrink-0 items-center gap-5 border-b border-border bg-surface py-3.5 pr-8 pl-6.5">
-      <IconButton
-        label="Sidebar"
-        icon={<PanelLeft />}
-        size="sm"
-        aria-expanded={!sidebarCollapsed}
-        aria-controls={SIDEBAR_ID}
-        onClick={onToggleSidebar}
-      />
+    <header className="flex shrink-0 items-center gap-5 border-b border-border bg-surface py-3.5 pr-8 pl-5.5">
+      {/* Its icon's center is 36px from the left, in line with the sidebar's. */}
+      <Tooltip
+        content={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+        side="right"
+      >
+        <IconButton
+          label="Sidebar"
+          icon={<PanelLeft />}
+          size="sm"
+          aria-expanded={!sidebarCollapsed}
+          aria-controls={SIDEBAR_ID}
+          onClick={onToggleSidebar}
+        />
+      </Tooltip>
       <Link
         href="/"
         className="flex items-center gap-2.5 rounded-md outline-none focus-visible:shadow-focus"

@@ -49,7 +49,8 @@ export function AccountMenu({
           aria-label={collapsed ? `Account: ${user.name}` : undefined}
           className={cn(
             'flex items-center gap-2 rounded-md p-1 text-left outline-none hover:bg-surface-alt focus-visible:shadow-focus',
-            collapsed ? 'justify-center' : 'w-full pr-2',
+            // Open, the avatar's center lines up with the sidebar icons (36px).
+            collapsed ? 'justify-center' : 'w-full pr-2 pl-1.25',
           )}
         >
           <Avatar aria-hidden>
