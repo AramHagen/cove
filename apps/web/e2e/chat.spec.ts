@@ -177,6 +177,38 @@ test('opens a popular article from the new-conversation screen', async ({
   ).toBeFocused();
 });
 
+test('shows the hand cursor on everything clickable, not on disabled buttons', async ({
+  page,
+}) => {
+  await page.goto('/c/duplicate-charge');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const cursor = (
+    name: string | RegExp,
+    role: 'button' | 'menuitem' = 'button',
+  ) =>
+    page
+      .getByRole(role, { name })
+      .first()
+      .evaluate((element) => getComputedStyle(element).cursor);
+
+  for (const name of [
+    /Aram Hagen/,
+    /^Options for/,
+    'Good reply',
+    /Why was I charged twice/,
+    'Sidebar',
+  ]) {
+    expect(await cursor(name)).toBe('pointer');
+  }
+  expect(await cursor('Send')).toBe('default');
+
+  await page
+    .getByRole('button', { name: /^Options for/ })
+    .first()
+    .click();
+  expect(await cursor('Rename', 'menuitem')).toBe('pointer');
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({

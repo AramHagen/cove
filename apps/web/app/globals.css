@@ -100,4 +100,14 @@
   body {
     @apply bg-bg font-sans text-body-base text-text;
   }
+
+  /*
+   * Tailwind v4 gives buttons the arrow cursor. Everything clickable in Cove
+   * shows the hand instead, as links do; disabled buttons keep the arrow.
+   */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='menuitem']:not([data-disabled]) {
+    cursor: pointer;
+  }
 }
