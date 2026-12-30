@@ -44,6 +44,31 @@ export enum ArticleCategory {
   Troubleshooting = 'troubleshooting',
 }
 
+/** The signed-in customer. */
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+}
+
+/** POST /api/auth/sign-in */
+export interface SignInRequest {
+  email: string;
+  password: string;
+}
+
+/** POST /api/auth/sign-up */
+export interface SignUpRequest {
+  name: string;
+  email: string;
+  password: string;
+}
+
+/** The body of an error response, e.g. a rejected sign-in. */
+export interface ApiError {
+  error: string;
+}
+
 /** A help-centre article from the knowledge base. */
 export interface Article {
   id: string;
