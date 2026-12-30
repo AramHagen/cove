@@ -1,5 +1,6 @@
 import {
   type Article,
+  type Attachment,
   type Conversation,
   type Message,
   MessageAuthor,
@@ -141,19 +142,33 @@ export const coveApi = createApi({
         },
       }),
 
+      // A file goes up on its own first; messages then refer to it by id.
+      uploadAttachment: build.mutation<Attachment, File>({
+        query: (file) => {
+          const body = new FormData();
+          body.append('file', file);
+          return { url: 'attachments', method: 'POST', body };
+        },
+      }),
+
       sendMessage: build.mutation<
         SendMessageResponse,
-        { conversationId: string } & SendMessageRequest
+        { conversationId: string; text: string; attachments?: Attachment[] }
       >({
-        query: ({ conversationId, text }) => ({
+        query: ({ conversationId, text, attachments = [] }) => ({
           url: `conversations/${conversationId}/messages`,
           method: 'POST',
-          body: { text },
+          body: {
+            text,
+            ...(attachments.length > 0 && {
+              attachmentIds: attachments.map(({ id }) => id),
+            }),
+          } satisfies SendMessageRequest,
         }),
         invalidatesTags: ['Conversation'],
         // The reader's message shows at once; the reply follows when it comes.
         async onQueryStarted(
-          { conversationId, text },
+          { conversationId, text, attachments },
           { dispatch, queryFulfilled, requestId },
         ) {
           const pendingId = `pending-${requestId}`;
@@ -169,6 +184,7 @@ export const coveApi = createApi({
                   text,
                   createdAt: new Date().toISOString(),
                   feedback: null,
+                  ...(attachments?.length && { attachments }),
                 });
               },
             ),

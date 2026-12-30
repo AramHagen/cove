@@ -1,6 +1,6 @@
 'use client';
 
-import type { Feedback, Message } from '@cove/shared-types';
+import type { Attachment, Feedback, Message } from '@cove/shared-types';
 import { useCallback, useRef } from 'react';
 import { coveApi } from '@/lib/store/cove-api';
 
@@ -29,8 +29,8 @@ export function useConversation(conversationId: string) {
   const inFlight = useRef<{ abort: () => void } | null>(null);
 
   const send = useCallback(
-    async (text: string) => {
-      const request = sendMessage({ conversationId, text });
+    async (text: string, attachments: Attachment[] = []) => {
+      const request = sendMessage({ conversationId, text, attachments });
       inFlight.current = request;
       try {
         await request;
