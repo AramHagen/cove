@@ -36,6 +36,31 @@ test('sends signed-out visitors to sign in, then back to their chats', async ({
   ).toBeVisible();
 });
 
+test('stays signed out after signing in and out in the same tab', async ({
+  page,
+}) => {
+  await signOutFirst(page);
+  await page.goto('/sign-in');
+  await page
+    .getByRole('textbox', { name: 'Email address' })
+    .fill('aram@cove.app');
+  await password(page).fill('cove-demo');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: /Duplicate charge/ }).click();
+  await expect(page).toHaveURL('/c/duplicate-charge');
+
+  await page.getByRole('button', { name: /Aram Hagen/ }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  // Sign In was kept mounted from before; it must not send the reader back.
+  await expect(page).toHaveURL('/sign-in');
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL('/sign-in');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Welcome back to Cove' }),
+  ).toBeVisible();
+});
+
 test('signs out from the account menu', async ({ page }) => {
   await page.goto('/');
 

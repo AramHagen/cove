@@ -1,4 +1,5 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { Activity } from 'react';
 import { describe, expect, it } from 'vitest';
 import { memorySession } from '@/mocks/session';
 import { freshMockHandlers, mockServer } from '@/test/mock-server';
@@ -112,6 +113,41 @@ describe('useSession', () => {
       ok: false,
       error: 'Use at least 8 characters',
     });
+  });
+
+  it('never shows the old user to a page shown again after signing out', async () => {
+    // Next.js keeps the page the reader left mounted but hidden, in an
+    // <Activity>. When it shows again, it must not see who just signed out:
+    // it would send the reader back to the chats, and the chats back to sign
+    // in, over and over.
+    const seen: SessionStatus[] = [];
+    function KeptPage() {
+      const { status } = useSession();
+      seen.push(status);
+      return null;
+    }
+    function App({ mode }: { mode: 'visible' | 'hidden' }) {
+      session = useSession();
+      return (
+        <Activity mode={mode}>
+          <KeptPage />
+        </Activity>
+      );
+    }
+    let session = {} as ReturnType<typeof useSession>;
+    const { rerender } = render(<App mode="visible" />, {
+      wrapper: StoreWrapper,
+    });
+    await waitFor(() => expect(session.status).toBe(SessionStatus.SignedIn));
+
+    rerender(<App mode="hidden" />);
+    await act(() => session.signOut());
+    await waitFor(() => expect(session.status).toBe(SessionStatus.SignedOut));
+    seen.length = 0;
+    await act(async () => rerender(<App mode="visible" />));
+    await waitFor(() => expect(seen.at(-1)).toBe(SessionStatus.SignedOut));
+
+    expect(seen).not.toContain(SessionStatus.SignedIn);
   });
 
   it('signs in with Google, then out again', async () => {

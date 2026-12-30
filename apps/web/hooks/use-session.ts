@@ -34,7 +34,11 @@ const toResult = (outcome: {
 
 /** Who is signed in, and signing in, up and out. */
 export function useSession() {
-  const { data: user, isLoading, isFetching } = coveApi.useGetSessionQuery();
+  // currentData, not data: data keeps the last user while the session is
+  // checked again, so a page would still see someone who just signed out.
+  const { currentData, isError, isLoading, isFetching } =
+    coveApi.useGetSessionQuery();
+  const user = isError ? undefined : currentData;
   const [signInMutation, signInState] = coveApi.useSignInMutation();
   const [signUpMutation, signUpState] = coveApi.useSignUpMutation();
   const [googleMutation, googleState] = coveApi.useSignInWithGoogleMutation();
