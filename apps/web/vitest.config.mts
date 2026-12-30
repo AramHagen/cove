@@ -13,7 +13,12 @@ export default defineConfig({
     include: ['**/*.test.{ts,tsx}'],
     exclude: ['node_modules/**', '.next/**', 'e2e/**'],
     coverage: {
-      include: ['{app,components,hooks,lib,store}/**/*.{ts,tsx}'],
+      include: [
+        '{app,components,hooks,lib,mocks,store}/**/*.{ts,tsx}',
+        // The shared enums run in the web app, so their coverage counts here.
+        '../../packages/shared-types/src/**/*.ts',
+      ],
+      allowExternal: true,
       exclude: ['**/*.test.{ts,tsx}'],
       // Paths relative to the repo root, so tools can match them to files.
       reporter: ['text', ['lcov', { projectRoot: '../..' }]],
