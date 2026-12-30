@@ -1,4 +1,4 @@
-import { MessageAuthor } from '@cove/shared-types';
+import { type Attachment, MessageAuthor } from '@cove/shared-types';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { findA11yViolations } from '@/test/a11y';
@@ -69,6 +69,66 @@ describe('ChatMessage', () => {
     expect(copy.closest('[data-slot=message-footer]')).toHaveAttribute(
       'data-on-hover',
     );
+  });
+
+  describe('with attachments', () => {
+    const attachments: Attachment[] = [
+      {
+        id: 'a1',
+        name: 'error.png',
+        type: 'image/png',
+        size: 2048,
+        url: 'blob:test/1',
+      },
+      {
+        id: 'a2',
+        name: 'invoice.pdf',
+        type: 'application/pdf',
+        size: 48 * 1024,
+        url: 'blob:test/2',
+      },
+    ];
+
+    it('shows images that open full size and files that download', () => {
+      render(
+        <ChatMessage author={MessageAuthor.User} attachments={attachments}>
+          Here they are
+        </ChatMessage>,
+      );
+
+      const list = screen.getByRole('list', { name: 'Attachments' });
+      expect(screen.getByRole('link', { name: 'error.png' })).toHaveAttribute(
+        'target',
+        '_blank',
+      );
+      expect(screen.getByRole('link', { name: /invoice.pdf/ })).toHaveAttribute(
+        'download',
+        'invoice.pdf',
+      );
+      expect(list).toHaveTextContent('48 KB');
+      expect(screen.getByText('Here they are')).toBeVisible();
+    });
+
+    it('still says who sent a message that is only files', () => {
+      const { container } = render(
+        <ChatMessage author={MessageAuthor.User} attachments={attachments} />,
+      );
+
+      expect(screen.getByText('You said:')).toBeInTheDocument();
+      expect(
+        container.querySelector('[data-slot="message-bubble"]'),
+      ).toBeNull();
+    });
+
+    it('has no accessibility violations', async () => {
+      const { container } = render(
+        <ChatMessage author={MessageAuthor.User} attachments={attachments}>
+          Here they are
+        </ChatMessage>,
+      );
+
+      expect(await findA11yViolations(container)).toEqual([]);
+    });
   });
 
   it('has no accessibility violations', async () => {

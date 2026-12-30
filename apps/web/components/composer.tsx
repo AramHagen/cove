@@ -1,15 +1,31 @@
 'use client';
 
+import { ATTACHMENT_LIMITS } from '@cove/shared-types';
 import { ArrowUp, Mic, Plus, Square } from 'lucide-react';
-import type { FormEvent, KeyboardEvent } from 'react';
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useRef,
+  useState,
+} from 'react';
+import {
+  AttachmentChip,
+  type ComposerAttachment,
+} from '@/components/attachment-chip';
 import { IconButton } from '@/components/ui/icon-button';
+import { UploadStatus } from '@/lib/attachments';
 import { cn } from '@/lib/utils';
+
+const hasFiles = (event: DragEvent) =>
+  event.dataTransfer.types.includes('Files');
 
 interface ComposerProps {
   /** The draft message. */
   value: string;
   onValueChange: (value: string) => void;
-  /** Called when the reader sends a message that isn't blank. */
+  /** Called when the reader sends words, files or both. */
   onSend: () => void;
   /**
    * True while an AI reply is being written. Send becomes Stop; the reader can
@@ -18,8 +34,16 @@ interface ComposerProps {
   replying?: boolean;
   /** Stops the reply in progress. */
   onStop: () => void;
-  /** Opens file attachment. Leave out to hide the button. */
-  onAttach?: () => void;
+  /**
+   * Called with files chosen with +, dropped on the composer or pasted into
+   * it. Leave out to hide + and ignore files.
+   */
+  onAddFiles?: (files: File[]) => void;
+  /** Files added so far, shown as chips above the text. */
+  attachments?: readonly ComposerAttachment[];
+  onRemoveAttachment?: (id: string) => void;
+  /** Why some files couldn't be added, e.g. one was too large. */
+  attachmentError?: string | null;
   /** Starts voice input. Leave out where speech recognition isn't supported. */
   onVoiceInput?: () => void;
   onStopVoiceInput?: () => void;
@@ -40,8 +64,10 @@ interface ComposerProps {
 /**
  * Figma "Composer": where the reader writes a message. Grows with the text up
  * to 120px, then scrolls. Enter sends; Shift+Enter starts a new line. Send is
- * disabled while the message is blank. While voice input listens, the words
- * appear as they're recognised, with a waveform of the microphone level.
+ * disabled while there's nothing to send, or a file is still uploading or
+ * failed. Files come from +, dropping them on it, or pasting a screenshot.
+ * While voice input listens, the words appear as they're recognised, with a
+ * waveform of the microphone level.
  */
 export function Composer({
   value,
@@ -49,17 +75,53 @@ export function Composer({
   onSend,
   replying = false,
   onStop,
-  onAttach,
+  onAddFiles,
+  attachments = [],
+  onRemoveAttachment,
+  attachmentError,
   onVoiceInput,
   onStopVoiceInput,
   voice,
   placeholder,
 }: Readonly<ComposerProps>) {
-  const canSend = !replying && value.trim() !== '';
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  // Files still uploading, or that failed, hold the message back.
+  const attachmentsBlock = attachments.some(
+    ({ status }) => status !== UploadStatus.Ready,
+  );
+  const canSend =
+    !replying &&
+    !attachmentsBlock &&
+    (value.trim() !== '' || attachments.length > 0);
   const listening = voice?.listening ?? false;
   const label = placeholder.replace(/[.…]+$/, '');
   // Text starts after the attach button, or near the edge without one.
-  const inset = onAttach ? 'pl-9' : 'pl-3';
+  const inset = onAddFiles ? 'pl-9' : 'pl-3';
+
+  const addFiles = (files: FileList | null) => {
+    if (onAddFiles && files && files.length > 0) onAddFiles([...files]);
+  };
+
+  const dragOver = (event: DragEvent) => {
+    if (!onAddFiles || !hasFiles(event)) return;
+    event.preventDefault();
+    setDragging(true);
+  };
+
+  const drop = (event: DragEvent) => {
+    if (!onAddFiles || !hasFiles(event)) return;
+    event.preventDefault();
+    setDragging(false);
+    addFiles(event.dataTransfer.files);
+  };
+
+  // A pasted screenshot arrives as a file.
+  const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!onAddFiles || event.clipboardData.files.length === 0) return;
+    event.preventDefault();
+    addFiles(event.clipboardData.files);
+  };
 
   const send = (event: FormEvent) => {
     event.preventDefault();
@@ -82,9 +144,42 @@ export function Composer({
   return (
     <form
       onSubmit={send}
-      className="relative rounded-3xl border border-border-strong bg-surface py-3 pl-2 hover:border-text has-[textarea:focus]:border-accent has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-accent data-listening:pb-12.5"
+      onDragOver={dragOver}
+      onDragLeave={(event) => {
+        // Only when leaving the composer, not moving between its parts.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          setDragging(false);
+      }}
+      onDrop={drop}
+      className="relative rounded-3xl border border-border-strong bg-surface py-3 pl-2 hover:border-text has-[textarea:focus]:border-accent has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-accent data-dragging:border-accent data-dragging:bg-accent-soft data-dragging:ring-1 data-dragging:ring-accent data-listening:pb-12.5"
       data-listening={listening || undefined}
+      data-dragging={dragging || undefined}
     >
+      {/* Problems go above the text, so + and the send button stay beside it. */}
+      {(attachmentError || (!listening && voice?.error)) && (
+        <div role="alert" className="flex flex-col gap-0.5 pr-4 pb-2 pl-1">
+          {attachmentError && (
+            <p className="text-body-xsmall text-danger">{attachmentError}</p>
+          )}
+          {!listening && voice?.error && (
+            <p className="text-body-xsmall text-danger">{voice.error}</p>
+          )}
+        </div>
+      )}
+      {attachments.length > 0 && (
+        <ul
+          aria-label="Attached files"
+          className="flex flex-wrap gap-2 pr-3 pb-2.5 pl-1"
+        >
+          {attachments.map((attachment) => (
+            <AttachmentChip
+              key={attachment.id}
+              attachment={attachment}
+              onRemove={() => onRemoveAttachment?.(attachment.id)}
+            />
+          ))}
+        </ul>
+      )}
       {listening && (
         <p
           aria-live="polite"
@@ -112,27 +207,32 @@ export function Composer({
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={sendOnEnter}
+        onPaste={paste}
         rows={1}
         className={cn(
           'block field-sizing-content max-h-30 w-full resize-none [scrollbar-width:thin] [scrollbar-color:var(--color-text-muted)_transparent] overflow-y-auto bg-transparent pr-21 text-body-small text-text outline-none placeholder:text-text-muted',
           inset,
         )}
       />
-      {!listening && voice?.error && (
-        <p
-          role="alert"
-          className={cn('pt-1.5 pr-21 text-body-xsmall text-danger', inset)}
-        >
-          {voice.error}
-        </p>
-      )}
-      {onAttach && (
+      {onAddFiles && (
         <div className="absolute bottom-1.25 left-1.75">
           <IconButton
-            label="Attach a file"
+            label="Attach files"
             icon={<Plus />}
             size="lg"
-            onClick={onAttach}
+            onClick={() => fileInput.current?.click()}
+          />
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            accept={ATTACHMENT_LIMITS.types.join(',')}
+            hidden
+            onChange={(event) => {
+              addFiles(event.target.files);
+              // Lets the same file be chosen again after removing it.
+              event.target.value = '';
+            }}
           />
         </div>
       )}
@@ -142,7 +242,7 @@ export function Composer({
           aria-hidden
           className={cn(
             'absolute right-23 bottom-1.25 flex h-9 items-center justify-end gap-0.75 overflow-hidden motion-reduce:hidden',
-            onAttach ? 'left-13' : 'left-5',
+            onAddFiles ? 'left-13' : 'left-5',
           )}
         >
           {voice?.levels.map((level, index) => (

@@ -5,6 +5,7 @@ import { use } from 'react';
 import { ChatThread } from '@/components/chat-thread';
 import { Composer } from '@/components/composer';
 import { ConversationHeader } from '@/components/conversation-header';
+import { useAttachments } from '@/hooks/use-attachments';
 import { useComposer } from '@/hooks/use-composer';
 import { useConversation } from '@/hooks/use-conversation';
 import { useKnowledgeBasePanel } from '@/hooks/use-knowledge-base';
@@ -19,6 +20,7 @@ export function ThreadContainer({
   const { conversation, messages, isError, replyInProgress, send, stop, rate } =
     useConversation(conversationId);
   const composer = useComposer(conversationId);
+  const attachments = useAttachments(conversationId);
   const voice = useVoiceInput(composer.append);
   const knowledgeBase = useKnowledgeBasePanel();
 
@@ -51,9 +53,11 @@ export function ThreadContainer({
 
   const sendDraft = () => {
     const text = composer.draft.trim();
+    const files = attachments.ready;
     voice.stop();
     composer.clear();
-    void send(text);
+    attachments.clear();
+    void send(text, files);
   };
 
   return (
@@ -82,6 +86,10 @@ export function ThreadContainer({
             value={composer.draft}
             onValueChange={composer.setDraft}
             onSend={sendDraft}
+            onAddFiles={attachments.add}
+            attachments={attachments.items}
+            onRemoveAttachment={attachments.remove}
+            attachmentError={attachments.error}
             replying={replyInProgress}
             onStop={stop}
             onVoiceInput={voice.supported ? voice.start : undefined}
