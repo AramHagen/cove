@@ -69,7 +69,8 @@ describe('chat shell', () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole('link', { name: 'New conversation' }),
+      // The desktop row; phones show a ✎ button instead (CSS picks one).
+      screen.getAllByRole('link', { name: 'New conversation' })[0],
     ).toHaveAttribute('aria-current', 'page');
   });
 

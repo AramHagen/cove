@@ -78,13 +78,15 @@ describe('Sidebar and ConversationList', () => {
       screen.getByRole('link', { name: /Exporting chats/ }),
     ).toHaveAttribute('aria-current', 'page');
     expect(
-      screen.getByRole('link', { name: 'New conversation' }),
+      // The desktop row; phones show a ✎ button instead (CSS picks one).
+      screen.getAllByRole('link', { name: 'New conversation' })[0],
     ).not.toHaveAttribute('aria-current');
     unmount();
 
     renderSidebar();
     expect(
-      screen.getByRole('link', { name: 'New conversation' }),
+      // The desktop row; phones show a ✎ button instead (CSS picks one).
+      screen.getAllByRole('link', { name: 'New conversation' })[0],
     ).toHaveAttribute('aria-current', 'page');
   });
 
@@ -184,7 +186,8 @@ describe('ConversationHeader', () => {
     expect(
       screen.getByText('Billing · Escalated to our billing team'),
     ).toBeVisible();
-    expect(screen.getByText('Escalated')).toBeVisible();
+    // Beside the title on desktop, on a row of its own on phones.
+    expect(screen.getAllByText('Escalated')).toHaveLength(2);
   });
 
   it('shows or hides the knowledge base', async () => {
@@ -213,6 +216,19 @@ describe('ConversationHeader', () => {
       />,
     );
     expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('goes back to the conversation list on a phone', async () => {
+    const onBack = vi.fn();
+    render(
+      <ConversationHeader conversation={conversation({})} onBack={onBack} />,
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to conversations' }),
+    );
+
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it('describes each status', () => {

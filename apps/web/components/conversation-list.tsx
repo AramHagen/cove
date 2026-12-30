@@ -37,12 +37,15 @@ interface ConversationListProps extends ConversationActions {
   currentId?: string;
   /** Where a conversation opens, e.g. `/c/${id}`. */
   hrefFor: (conversation: Conversation) => string;
+  /** Called when a conversation is opened, e.g. to leave the list on a phone. */
+  onSelect?: () => void;
 }
 
 interface RowProps extends ConversationActions {
   conversation: Conversation;
   current: boolean;
   href: string;
+  onSelect?: () => void;
 }
 
 /**
@@ -53,6 +56,7 @@ function ConversationRow({
   conversation,
   current,
   href,
+  onSelect,
   onRename,
   onTogglePin,
   onDelete,
@@ -108,6 +112,7 @@ function ConversationRow({
     >
       <Link
         href={href}
+        onClick={onSelect}
         aria-current={current ? 'page' : undefined}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-2.5 pl-2.5 outline-none focus-visible:shadow-focus"
       >

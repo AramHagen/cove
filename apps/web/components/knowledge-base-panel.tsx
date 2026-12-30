@@ -1,9 +1,11 @@
 'use client';
 
 import type { Article } from '@cove/shared-types';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { ArticleCard, articleCardId } from '@/components/article-card';
+import { IconButton } from '@/components/ui/icon-button';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { SlidingPanel } from '@/components/ui/sliding-panel';
 
 export const KNOWLEDGE_BASE_ID = 'knowledge-base';
@@ -14,6 +16,10 @@ interface KnowledgeBasePanelProps {
    * where they'd scrolled to.
    */
   hidden?: boolean;
+  /** Phones: the knowledge base is the view filling the screen. */
+  mobileOpen?: boolean;
+  /** Phones: closes the view, back to the conversation. */
+  onClose?: () => void;
   /** e.g. "Suggested articles for this conversation". */
   description: string;
   articles: readonly Article[];
@@ -46,7 +52,11 @@ function BackButton({
   );
 }
 
-function ArticleView({ article }: Readonly<{ article: Article }>) {
+function ArticleView({
+  article,
+  pageHeading,
+}: Readonly<{ article: Article; pageHeading: boolean }>) {
+  const Heading = pageHeading ? 'h1' : 'h2';
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Reading starts at the title, for keyboard and screen-reader users too.
@@ -57,13 +67,13 @@ function ArticleView({ article }: Readonly<{ article: Article }>) {
       <span className="text-label-small text-accent uppercase">
         {article.category}
       </span>
-      <h2
+      <Heading
         ref={headingRef}
         tabIndex={-1}
         className="rounded-md font-serif text-display-h2 text-text outline-none focus-visible:shadow-focus"
       >
         {article.title}
-      </h2>
+      </Heading>
       <div className="flex flex-col gap-3 pt-1">
         {article.body.map((paragraph) => (
           <p key={paragraph} className="text-body-small text-text">
@@ -81,6 +91,8 @@ function ArticleView({ article }: Readonly<{ article: Article }>) {
  */
 export function KnowledgeBasePanel({
   hidden = false,
+  mobileOpen = false,
+  onClose,
   description,
   articles,
   isLoading,
@@ -102,12 +114,17 @@ export function KnowledgeBasePanel({
     }
   }, [openArticle, reading]);
 
+  // On a phone the panel is the whole view, so its title is the page's.
+  const isMobile = useIsMobile();
+  const pageHeading = isMobile && mobileOpen;
+  const PanelHeading = pageHeading ? 'h1' : 'h2';
+
   // The header stays in place; only what's under it scrolls.
   let header;
   let body;
   if (openArticle) {
     header = <BackButton backLabel={backLabel} onBack={onBack} />;
-    body = <ArticleView article={openArticle} />;
+    body = <ArticleView article={openArticle} pageHeading={pageHeading} />;
   } else if (articleLoading) {
     header = <BackButton backLabel={backLabel} onBack={onBack} />;
     body = (
@@ -118,7 +135,13 @@ export function KnowledgeBasePanel({
   } else {
     header = (
       <>
-        <h2 className="font-serif text-display-h3 text-text">Knowledge base</h2>
+        <PanelHeading
+          data-mobile-focus
+          tabIndex={-1}
+          className="rounded-md font-serif text-display-h3 text-text outline-none focus-visible:shadow-focus"
+        >
+          Knowledge base
+        </PanelHeading>
         <p className="text-body-xsmall text-text-muted">{description}</p>
       </>
     );
@@ -146,14 +169,22 @@ export function KnowledgeBasePanel({
   }
 
   return (
-    <SlidingPanel hidden={hidden} side="right">
+    <SlidingPanel hidden={hidden} mobileOpen={mobileOpen} side="right">
       <aside
         id={KNOWLEDGE_BASE_ID}
         aria-label="Knowledge base"
-        className="flex w-75 shrink-0 flex-col border-l border-border bg-surface"
+        className="flex w-75 shrink-0 flex-col border-l border-border bg-surface max-md:w-full max-md:border-l-0"
       >
-        <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-5 pb-2.5">
-          {header}
+        <div className="flex shrink-0 items-start gap-2 px-4 pt-5 pb-2.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5">{header}</div>
+          {onClose && (
+            <IconButton
+              label="Close knowledge base"
+              icon={<X />}
+              onClick={onClose}
+              className="-mt-1 -mr-1 md:hidden"
+            />
+          )}
         </div>
         {/* Padding inside the scrolling box, so focus rings aren't cut off. */}
         <div

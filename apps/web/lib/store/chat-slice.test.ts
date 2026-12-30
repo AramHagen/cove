@@ -4,6 +4,8 @@ import {
   draftChanged,
   draftCleared,
   knowledgeBaseToggled,
+  MobileView,
+  mobileViewShown,
   NEW_CONVERSATION,
   selectDraft,
   selectSidebarCollapsed,
@@ -44,6 +46,14 @@ describe('chatSlice', () => {
     expect(reduce(state, knowledgeBaseToggled()).knowledgeBaseHidden).toBe(
       false,
     );
+  });
+
+  it('shows one view at a time on phones, the page first', () => {
+    const start = reduce(undefined, { type: 'init' });
+    expect(start.mobileView).toBe(MobileView.Page);
+
+    const state = reduce(start, mobileViewShown(MobileView.ConversationList));
+    expect(state.mobileView).toBe(MobileView.ConversationList);
   });
 
   it('is part of the store, with an empty draft by default', () => {
