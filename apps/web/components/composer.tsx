@@ -126,7 +126,7 @@ export function Composer({
           aria-hidden
           className={cn(
             'absolute right-23 bottom-1.25 flex h-9 items-center justify-end gap-0.75 overflow-hidden motion-reduce:hidden',
-            onAttach ? 'left-13' : 'left-3',
+            onAttach ? 'left-13' : 'left-5',
           )}
         >
           {voice?.levels.map((level, index) => (

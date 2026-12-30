@@ -8,8 +8,11 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-/** How many bars the waveform shows; the newest level is last. */
-export const WAVEFORM_BARS = 48;
+/**
+ * How many levels the waveform keeps; the newest is last. Enough bars to fill
+ * the widest composer: narrower ones show only the newest and clip the rest.
+ */
+export const WAVEFORM_BARS = 200;
 const SILENCE: readonly number[] = Array<number>(WAVEFORM_BARS).fill(0);
 /** How often the waveform moves on, in milliseconds. */
 const LEVEL_INTERVAL = 60;
