@@ -65,6 +65,19 @@ describe('AccountMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('folds back into the footer from its own header', async () => {
+    renderMenu();
+    const trigger = screen.getByRole('button', { name: /Aram Hagen/ });
+    await userEvent.click(trigger);
+
+    const close = screen.getByRole('button', { name: 'Close account menu' });
+    expect(close).toHaveFocus();
+    await userEvent.click(close);
+
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
   it('keeps the name as the label when only the avatar shows', () => {
     renderMenu(true);
 

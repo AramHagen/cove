@@ -1,19 +1,24 @@
 'use client';
 
 import type { User } from '@cove/shared-types';
-import { ChevronUp, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronUp, LogOut } from 'lucide-react';
 import {
   type AppearanceMenuProps,
   AppearanceSettings,
 } from '@/components/appearance-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { IconButton } from '@/components/ui/icon-button';
 import {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { initials } from '@/lib/initials';
 import { cn } from '@/lib/utils';
+
+/** Height of the footer button: a 30px avatar plus 4px padding above and below. */
+const FOOTER_HEIGHT = 38;
 
 interface AccountMenuProps {
   user: Pick<User, 'name' | 'email'>;
@@ -24,8 +29,9 @@ interface AccountMenuProps {
 }
 
 /**
- * Figma "Menu/Account", opened from the sidebar footer: who is signed in,
- * the appearance settings, and sign out.
+ * Figma "Menu/Account": the sidebar footer expands upward into the menu. The
+ * card covers the footer, so the name shows once, at its top, now with the
+ * email; the appearance settings and sign out open below it.
  */
 export function AccountMenu({
   user,
@@ -65,20 +71,26 @@ export function AccountMenu({
       <PopoverContent
         side="top"
         align="start"
+        // Lie over the footer rather than above it, bottom edges aligned.
+        sideOffset={-FOOTER_HEIGHT}
         aria-label="Account"
-        className="flex w-65 flex-col gap-3.5"
+        className="flex w-65 flex-col gap-3.5 data-open:slide-in-from-bottom-2"
       >
         <div className="flex items-center gap-2.5 py-0.5">
           <Avatar aria-hidden className="size-9">
             <AvatarFallback>{letters}</AvatarFallback>
           </Avatar>
-          <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="truncate text-label-button text-text">{user.name}</p>
             {/* Figma uses text-faint here, which fails contrast for readable text. */}
             <p className="truncate text-body-xsmall text-text-muted">
               {user.email}
             </p>
           </div>
+          {/* Open, the chevron points down: it folds the menu back into the footer. */}
+          <PopoverClose asChild>
+            <IconButton label="Close account menu" icon={<ChevronDown />} />
+          </PopoverClose>
         </div>
         <hr className="border-border" />
         <AppearanceSettings {...appearance} />

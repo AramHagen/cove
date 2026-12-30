@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 // returns focus to the trigger.
 const Popover = PopoverPrimitive.Root;
 const PopoverTrigger = PopoverPrimitive.Trigger;
+const PopoverClose = PopoverPrimitive.Close;
 
 function PopoverContent({
   className,
@@ -30,4 +31,4 @@ function PopoverContent({
   );
 }
 
-export { Popover, PopoverContent, PopoverTrigger };
+export { Popover, PopoverClose, PopoverContent, PopoverTrigger };
