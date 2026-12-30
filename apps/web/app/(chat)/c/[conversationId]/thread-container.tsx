@@ -4,11 +4,18 @@ import Link from 'next/link';
 import { use } from 'react';
 import { ChatThread } from '@/components/chat-thread';
 import { Composer } from '@/components/composer';
-import { ConversationHeader } from '@/components/conversation-header';
+import {
+  ConversationHeader,
+  KNOWLEDGE_BASE_TOGGLE_ID,
+} from '@/components/conversation-header';
 import { useAttachments } from '@/hooks/use-attachments';
 import { useComposer } from '@/hooks/use-composer';
 import { useConversation } from '@/hooks/use-conversation';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useKnowledgeBasePanel } from '@/hooks/use-knowledge-base';
+import { useMobileView } from '@/hooks/use-mobile-view';
+import { MobileView } from '@/lib/store/chat-slice';
+import { cn } from '@/lib/utils';
 import { useVoiceInput } from '@/hooks/use-voice-input';
 import { KnowledgeBaseContainer } from '../../knowledge-base-container';
 
@@ -23,6 +30,24 @@ export function ThreadContainer({
   const attachments = useAttachments(conversationId);
   const voice = useVoiceInput(composer.append);
   const knowledgeBase = useKnowledgeBasePanel();
+  const isMobile = useIsMobile();
+  const mobile = useMobileView();
+  const readingOnPhone = mobile.view === MobileView.KnowledgeBase;
+
+  // On a phone the knowledge base is a view of its own: the book opens it,
+  // and closing it returns to the thread, with focus back on the book.
+  const closeKnowledgeBase = () => {
+    mobile.show(MobileView.Page);
+    requestAnimationFrame(() =>
+      document.getElementById(KNOWLEDGE_BASE_TOGGLE_ID)?.focus(),
+    );
+  };
+  const knowledgeBaseToggle = isMobile
+    ? {
+        hidden: !readingOnPhone,
+        onToggle: () => mobile.show(MobileView.KnowledgeBase),
+      }
+    : { hidden: knowledgeBase.hidden, onToggle: knowledgeBase.toggle };
 
   if (isError) {
     return (
@@ -62,15 +87,18 @@ export function ThreadContainer({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-col',
+          readingOnPhone && 'max-md:hidden',
+        )}
+      >
         {conversation && <title>{`${conversation.title} | Cove`}</title>}
         {conversation && (
           <ConversationHeader
             conversation={conversation}
-            knowledgeBase={{
-              hidden: knowledgeBase.hidden,
-              onToggle: knowledgeBase.toggle,
-            }}
+            knowledgeBase={knowledgeBaseToggle}
+            onBack={() => mobile.show(MobileView.ConversationList)}
           />
         )}
         <div className="min-h-0 flex-1">
@@ -81,7 +109,7 @@ export function ThreadContainer({
             onCopy={copy}
           />
         </div>
-        <div className="shrink-0 px-6 py-4">
+        <div className="shrink-0 px-6 py-4 max-md:px-3 max-md:py-3">
           <Composer
             value={composer.draft}
             onValueChange={composer.setDraft}
@@ -102,6 +130,8 @@ export function ThreadContainer({
       <KnowledgeBaseContainer
         conversationId={conversationId}
         hidden={knowledgeBase.hidden}
+        mobileOpen={readingOnPhone}
+        onClose={closeKnowledgeBase}
       />
     </div>
   );

@@ -7,7 +7,11 @@ import { Composer } from '@/components/composer';
 import { KnowledgeBasePanel } from '@/components/knowledge-base-panel';
 import { NewConversation } from '@/components/new-conversation';
 import { useAttachments } from '@/hooks/use-attachments';
+import { MobileTopBar } from '@/components/mobile-top-bar';
 import { useComposer } from '@/hooks/use-composer';
+import { useMobileView } from '@/hooks/use-mobile-view';
+import { MobileView } from '@/lib/store/chat-slice';
+import { cn } from '@/lib/utils';
 import { useSession } from '@/hooks/use-session';
 import { useArticle, useKnowledgeBase } from '@/hooks/use-knowledge-base';
 import { useStartConversation } from '@/hooks/use-start-conversation';
@@ -56,44 +60,59 @@ export function NewConversationContainer() {
     router.push(`/c/${id}`);
   };
 
+  const mobile = useMobileView();
+  // On a phone an open article fills the screen, in place of the page.
+  const reading = !!kb.openArticleId;
+
   return (
     <div className="flex min-h-0 flex-1">
-      <NewConversation
-        name={user?.name.split(' ')[0]}
-        busy={starting}
-        articles={
-          kb.articles.length > 0 && (
-            <ul className="grid grid-cols-3 gap-3">
-              {kb.articles.map((popular) => (
-                <li key={popular.id}>
-                  <ArticleCard article={popular} onOpen={kb.open} />
-                </li>
-              ))}
-            </ul>
-          )
-        }
-        onTopic={(topic) => void begin(TOPIC_PROMPTS[topic], topic)}
-        composer={
-          <Composer
-            value={composer.draft}
-            onValueChange={composer.setDraft}
-            onSend={() =>
-              void begin(composer.draft.trim(), undefined, attachments.ready)
-            }
-            onAddFiles={attachments.add}
-            attachments={attachments.items}
-            onRemoveAttachment={attachments.remove}
-            attachmentError={attachments.error}
-            onStop={() => {}}
-            onVoiceInput={voice.supported ? voice.start : undefined}
-            onStopVoiceInput={voice.stop}
-            voice={voice}
-            placeholder="Describe what you need help with…"
-          />
-        }
-      />
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-col',
+          reading && 'max-md:hidden',
+        )}
+      >
+        <MobileTopBar
+          onShowConversations={() => mobile.show(MobileView.ConversationList)}
+        />
+        <NewConversation
+          name={user?.name.split(' ')[0]}
+          busy={starting}
+          articles={
+            kb.articles.length > 0 && (
+              <ul className="grid grid-cols-3 gap-3 max-md:grid-cols-1">
+                {kb.articles.map((popular) => (
+                  <li key={popular.id}>
+                    <ArticleCard article={popular} onOpen={kb.open} />
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+          onTopic={(topic) => void begin(TOPIC_PROMPTS[topic], topic)}
+          composer={
+            <Composer
+              value={composer.draft}
+              onValueChange={composer.setDraft}
+              onSend={() =>
+                void begin(composer.draft.trim(), undefined, attachments.ready)
+              }
+              onAddFiles={attachments.add}
+              attachments={attachments.items}
+              onRemoveAttachment={attachments.remove}
+              attachmentError={attachments.error}
+              onStop={() => {}}
+              onVoiceInput={voice.supported ? voice.start : undefined}
+              onStopVoiceInput={voice.stop}
+              voice={voice}
+              placeholder="Describe what you need help with…"
+            />
+          }
+        />
+      </div>
       {kb.openArticleId && (
         <KnowledgeBasePanel
+          mobileOpen
           description="Popular articles"
           articles={[]}
           isLoading={false}

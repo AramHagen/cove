@@ -22,6 +22,13 @@ export interface PendingAttachment {
   error?: string;
 }
 
+/** On phones, the one view that fills the screen. */
+export enum MobileView {
+  Page = 'page',
+  ConversationList = 'conversation-list',
+  KnowledgeBase = 'knowledge-base',
+}
+
 /** State only the browser has; everything from the API lives in coveApi. */
 interface ChatState {
   /** Unsent text per conversation, so switching chats keeps each draft. */
@@ -29,6 +36,8 @@ interface ChatState {
   sidebarCollapsed: boolean;
   /** The knowledge-base panel beside conversations, hidden by the reader. */
   knowledgeBaseHidden: boolean;
+  /** On phones: the page, the conversation list or the knowledge base. */
+  mobileView: MobileView;
   /** The article open in the knowledge-base panel, per conversation. */
   openArticles: Record<string, string>;
   /** Files added to the composer but not sent yet, per conversation. */
@@ -39,6 +48,7 @@ const initialState: ChatState = {
   drafts: {},
   sidebarCollapsed: false,
   knowledgeBaseHidden: false,
+  mobileView: MobileView.Page,
   openArticles: {},
   pendingAttachments: {},
 };
@@ -58,6 +68,9 @@ export const chatSlice = createSlice({
     },
     sidebarToggled(state) {
       state.sidebarCollapsed = !state.sidebarCollapsed;
+    },
+    mobileViewShown(state, action: PayloadAction<MobileView>) {
+      state.mobileView = action.payload;
     },
     knowledgeBaseToggled(state) {
       state.knowledgeBaseHidden = !state.knowledgeBaseHidden;
@@ -131,6 +144,7 @@ export const chatSlice = createSlice({
     selectDraft: (state, key: string) => state.drafts[key] ?? '',
     selectSidebarCollapsed: (state) => state.sidebarCollapsed,
     selectKnowledgeBaseHidden: (state) => state.knowledgeBaseHidden,
+    selectMobileView: (state) => state.mobileView,
     selectOpenArticle: (state, key: string): string | undefined =>
       state.openArticles[key],
     selectPendingAttachments: (state, key: string) =>
@@ -149,11 +163,13 @@ export const {
   draftChanged,
   draftCleared,
   knowledgeBaseToggled,
+  mobileViewShown,
   sidebarToggled,
 } = chatSlice.actions;
 export const {
   selectDraft,
   selectKnowledgeBaseHidden,
+  selectMobileView,
   selectOpenArticle,
   selectPendingAttachments,
   selectSidebarCollapsed,

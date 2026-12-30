@@ -47,10 +47,10 @@ export function NewConversation({
   articles,
 }: Readonly<NewConversationProps>) {
   return (
-    <div className="flex flex-1 items-center justify-center overflow-y-auto p-12">
+    <div className="flex flex-1 items-center justify-center overflow-y-auto p-12 max-md:items-start max-md:p-5 max-md:pt-10">
       <div className="flex w-full max-w-170 flex-col items-center gap-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <h1 className="font-serif text-display-h1 text-text">
+          <h1 className="font-serif text-display-h1 text-text max-md:text-display-h2">
             {name ? `How can we help, ${name}?` : 'How can we help?'}
           </h1>
           <p className="max-w-130 text-body-small text-text-muted">

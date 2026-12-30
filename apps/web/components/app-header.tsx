@@ -24,7 +24,8 @@ export function AppHeader({
   account,
 }: Readonly<AppHeaderProps>) {
   return (
-    <header className="flex shrink-0 items-center gap-5 border-b border-border bg-surface py-3.5 pr-8 pl-5.5">
+    // Phones have no top bar: each view has its own header.
+    <header className="flex shrink-0 items-center gap-5 border-b border-border bg-surface py-3.5 pr-8 pl-5.5 max-md:hidden">
       {/* Its icon's center is 36px from the left, in line with the sidebar's. */}
       <div className="flex items-center gap-2">
         <Tooltip
