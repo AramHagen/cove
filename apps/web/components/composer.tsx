@@ -23,8 +23,16 @@ interface ComposerProps {
   /** Starts voice input. Leave out where speech recognition isn't supported. */
   onVoiceInput?: () => void;
   onStopVoiceInput?: () => void;
-  /** While voice input is listening: words still being recognised and mic levels. */
-  voice?: { listening: boolean; interim: string; levels: readonly number[] };
+  /**
+   * While voice input is listening: words still being recognised and mic
+   * levels. `error` says why it stopped by itself, e.g. the mic disconnected.
+   */
+  voice?: {
+    listening: boolean;
+    interim: string;
+    levels: readonly number[];
+    error?: string | null;
+  };
   /** For example "Message Priya…". Also used as the field's accessible name. */
   placeholder: string;
 }
@@ -110,6 +118,14 @@ export function Composer({
           inset,
         )}
       />
+      {!listening && voice?.error && (
+        <p
+          role="alert"
+          className={cn('pt-1.5 pr-21 text-body-xsmall text-danger', inset)}
+        >
+          {voice.error}
+        </p>
+      )}
       {onAttach && (
         <div className="absolute bottom-1.25 left-1.75">
           <IconButton

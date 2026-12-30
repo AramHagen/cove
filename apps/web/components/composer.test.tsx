@@ -200,6 +200,34 @@ describe('Composer', () => {
     });
   });
 
+  it('keeps what was heard and explains why voice input stopped', () => {
+    render(
+      <Composer
+        value="I was charged twice"
+        onValueChange={vi.fn()}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        onVoiceInput={vi.fn()}
+        voice={{
+          listening: false,
+          interim: '',
+          levels: [],
+          error: 'Your microphone was disconnected.',
+        }}
+        placeholder="Message Priya…"
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Your microphone was disconnected.',
+    );
+    expect(field()).toHaveValue('I was charged twice');
+    expect(screen.getByRole('button', { name: 'Voice input' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = render(<ControlledComposer initial="Hello" />);
 
