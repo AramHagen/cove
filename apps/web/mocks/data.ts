@@ -1,4 +1,5 @@
 import {
+  type Attachment,
   type Conversation,
   type User,
   ConversationStatus,
@@ -19,6 +20,8 @@ export interface MockDatabase {
   messages: Message[];
   /** Accounts, with the password the mock checks at sign-in. */
   users: (User & { password: string })[];
+  /** Uploaded files, attached to a message once it's sent. */
+  attachments: Attachment[];
 }
 
 const conversations: Conversation[] = [
@@ -150,5 +153,6 @@ export function createMockDatabase(): MockDatabase {
     conversations: structuredClone(conversations),
     messages,
     users: [{ ...DEMO_USER }],
+    attachments: [],
   };
 }

@@ -1,5 +1,7 @@
 import {
+  ATTACHMENT_LIMITS,
   type Article,
+  type Attachment,
   type Conversation,
   ConversationStatus,
   ConversationTopic,
@@ -11,6 +13,7 @@ import {
 } from '@cove/shared-types';
 import { describe, expect, it } from 'vitest';
 import { environment } from '@/lib/environment';
+import { withNodeFiles } from '@/test/node-files';
 
 const api = (path: string, init?: RequestInit) =>
   fetch(`${environment.apiUrl}${path}`, {
@@ -164,5 +167,94 @@ describe('mock API', () => {
     ]);
     expect(article.body.length).toBeGreaterThan(1);
     expect((await api('/articles/nope')).status).toBe(404);
+  });
+
+  describe('attachments', () => {
+    withNodeFiles();
+
+    const upload = (file: File) => {
+      const body = new FormData();
+      body.append('file', file);
+      return fetch(`${environment.apiUrl}/attachments`, {
+        method: 'POST',
+        body,
+      });
+    };
+    const uploaded = async (name = 'error.png', type = 'image/png') =>
+      (await (
+        await upload(new File(['png'], name, { type }))
+      ).json()) as Attachment;
+
+    it('stores an upload and says where to find it', async () => {
+      const attachment = await uploaded();
+
+      expect(attachment).toMatchObject({
+        name: 'error.png',
+        type: 'image/png',
+        size: 3,
+      });
+      expect(attachment.url).toMatch(/^blob:/);
+    });
+
+    it('refuses other kinds of file, large ones, and no file', async () => {
+      const zip = await upload(
+        new File(['zip'], 'a.zip', { type: 'application/zip' }),
+      );
+      const large = await upload(
+        new File(['x'.repeat(ATTACHMENT_LIMITS.maxBytes + 1)], 'big.png', {
+          type: 'image/png',
+        }),
+      );
+      const none = await fetch(`${environment.apiUrl}/attachments`, {
+        method: 'POST',
+        body: new FormData(),
+      });
+
+      expect([zip.status, large.status, none.status]).toEqual([415, 413, 400]);
+    });
+
+    it('starts a conversation from files alone, titled by the first', async () => {
+      const attachment = await uploaded('crash.png');
+
+      const { conversation, messages } = (await (
+        await api('/conversations', {
+          method: 'POST',
+          body: JSON.stringify({ text: '', attachmentIds: [attachment.id] }),
+        })
+      ).json()) as StartConversationResponse;
+
+      expect(conversation.title).toBe('crash.png');
+      expect(messages[0].attachments).toEqual([attachment]);
+      expect(messages[1].text).toBe(
+        "Thanks, I've got “crash.png”. What would you like me to look at?",
+      );
+    });
+
+    it('needs words or files, and only files it has', async () => {
+      const send = (body: object) =>
+        api('/conversations/export-pdf/messages', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        });
+      const tooMany = await Promise.all(
+        Array.from({ length: ATTACHMENT_LIMITS.maxFiles + 1 }, () =>
+          uploaded(),
+        ),
+      );
+
+      const responses = await Promise.all([
+        send({ text: '  ' }),
+        send({ text: 'Hi', attachmentIds: ['nope'] }),
+        send({ text: 'Hi', attachmentIds: tooMany.map(({ id }) => id) }),
+      ]);
+
+      expect(
+        await Promise.all(responses.map(async (r) => (await r.json()).error)),
+      ).toEqual([
+        'Write a message or attach a file',
+        'Attachment not found',
+        'Attach up to 5 files',
+      ]);
+    });
   });
 });
