@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ComposerAttachment } from '@/components/attachment-chip';
+import { UploadStatus } from '@/lib/attachments';
 import { findA11yViolations } from '@/test/a11y';
 import { Composer } from './composer';
 
@@ -12,15 +14,21 @@ function ControlledComposer({
   replying = false,
   onStop = vi.fn(),
   onSend = vi.fn(),
-  onAttach = vi.fn(),
+  onAddFiles = vi.fn(),
   onVoiceInput = vi.fn(),
+  attachments,
+  onRemoveAttachment,
+  attachmentError,
 }: {
   initial?: string;
   replying?: boolean;
   onStop?: () => void;
   onSend?: () => void;
-  onAttach?: () => void;
+  onAddFiles?: (files: File[]) => void;
   onVoiceInput?: () => void;
+  attachments?: ComposerAttachment[];
+  onRemoveAttachment?: (id: string) => void;
+  attachmentError?: string;
 }) {
   const [value, setValue] = useState(initial);
   return (
@@ -30,8 +38,11 @@ function ControlledComposer({
       onSend={onSend}
       replying={replying}
       onStop={onStop}
-      onAttach={onAttach}
+      onAddFiles={onAddFiles}
       onVoiceInput={onVoiceInput}
+      attachments={attachments}
+      onRemoveAttachment={onRemoveAttachment}
+      attachmentError={attachmentError}
       placeholder="Message Priya…"
     />
   );
@@ -99,19 +110,12 @@ describe('Composer', () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it('reports attach and voice input', async () => {
-    const onAttach = vi.fn();
+  it('reports voice input', async () => {
     const onVoiceInput = vi.fn();
-    render(
-      <ControlledComposer onAttach={onAttach} onVoiceInput={onVoiceInput} />,
-    );
+    render(<ControlledComposer onVoiceInput={onVoiceInput} />);
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Attach a file' }),
-    );
     await userEvent.click(screen.getByRole('button', { name: 'Voice input' }));
 
-    expect(onAttach).toHaveBeenCalledOnce();
     expect(onVoiceInput).toHaveBeenCalledOnce();
   });
 
@@ -126,7 +130,7 @@ describe('Composer', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Attach a file' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull();
   });
 
   it('hides voice input where the browser can’t recognise speech', () => {
@@ -136,7 +140,7 @@ describe('Composer', () => {
         onValueChange={vi.fn()}
         onSend={vi.fn()}
         onStop={vi.fn()}
-        onAttach={vi.fn()}
+        onAddFiles={vi.fn()}
         placeholder="Message Priya…"
       />,
     );
@@ -153,7 +157,7 @@ describe('Composer', () => {
           onValueChange={vi.fn()}
           onSend={vi.fn()}
           onStop={vi.fn()}
-          onAttach={vi.fn()}
+          onAddFiles={vi.fn()}
           onVoiceInput={vi.fn()}
           onStopVoiceInput={onStopVoiceInput}
           voice={{ listening: true, interim, levels: [0, 0.5, 1] }}
@@ -226,6 +230,150 @@ describe('Composer', () => {
       'aria-pressed',
       'false',
     );
+  });
+
+  describe('attachments', () => {
+    const png = new File(['png'], 'screenshot.png', { type: 'image/png' });
+    const chip = (
+      status: UploadStatus,
+      name = 'invoice.pdf',
+    ): ComposerAttachment => ({
+      id: name,
+      name,
+      size: 48 * 1024,
+      previewUrl: null,
+      status,
+      ...(status === UploadStatus.Failed && { error: "Couldn't upload" }),
+    });
+
+    it('adds files chosen with +', async () => {
+      const onAddFiles = vi.fn();
+      render(<ControlledComposer onAddFiles={onAddFiles} />);
+      const input =
+        document.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!input) throw new Error('no file input');
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Attach files' }),
+      );
+      await userEvent.upload(input, png);
+
+      expect(onAddFiles).toHaveBeenCalledExactlyOnceWith([png]);
+      expect(input).toHaveAttribute(
+        'accept',
+        expect.stringContaining('image/png'),
+      );
+    });
+
+    it('adds files dropped on it and screenshots pasted into it', () => {
+      const onAddFiles = vi.fn();
+      const { container } = render(
+        <ControlledComposer onAddFiles={onAddFiles} />,
+      );
+      const form = container.querySelector('form');
+      if (!form) throw new Error('no form');
+      const files = { files: [png], types: ['Files'] };
+
+      fireEvent.dragOver(form, { dataTransfer: files });
+      expect(form).toHaveAttribute('data-dragging');
+      fireEvent.drop(form, { dataTransfer: files });
+      fireEvent.paste(field(), { clipboardData: { files: [png] } });
+
+      expect(form).not.toHaveAttribute('data-dragging');
+      expect(onAddFiles).toHaveBeenCalledTimes(2);
+      expect(onAddFiles).toHaveBeenLastCalledWith([png]);
+    });
+
+    it('shows each file and removes it', async () => {
+      const onRemoveAttachment = vi.fn();
+      render(
+        <ControlledComposer
+          attachments={[chip(UploadStatus.Ready)]}
+          onRemoveAttachment={onRemoveAttachment}
+        />,
+      );
+
+      const list = screen.getByRole('list', { name: 'Attached files' });
+      expect(list).toHaveTextContent('invoice.pdf48 KB');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Remove invoice.pdf' }),
+      );
+
+      expect(onRemoveAttachment).toHaveBeenCalledExactlyOnceWith('invoice.pdf');
+    });
+
+    it('shows an image as its picture alone, still named and removable', async () => {
+      const onRemoveAttachment = vi.fn();
+      const image = (status: UploadStatus): ComposerAttachment => ({
+        ...chip(status, 'error.png'),
+        previewUrl: 'blob:test/error',
+      });
+      const { rerender } = render(
+        <ControlledComposer
+          attachments={[image(UploadStatus.Ready)]}
+          onRemoveAttachment={onRemoveAttachment}
+        />,
+      );
+
+      const list = screen.getByRole('list', { name: 'Attached files' });
+      expect(screen.getByRole('img', { name: 'error.png' })).toBeVisible();
+      expect(list).not.toHaveTextContent('error.png');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Remove error.png' }),
+      );
+      expect(onRemoveAttachment).toHaveBeenCalledExactlyOnceWith('error.png');
+
+      rerender(
+        <ControlledComposer attachments={[image(UploadStatus.Uploading)]} />,
+      );
+      expect(list).toHaveTextContent('Uploading');
+      rerender(
+        <ControlledComposer attachments={[image(UploadStatus.Failed)]} />,
+      );
+      expect(list).toHaveTextContent("Couldn't upload");
+    });
+
+    it('sends files without words, but not while one uploads or failed', () => {
+      const { rerender } = render(
+        <ControlledComposer attachments={[chip(UploadStatus.Ready)]} />,
+      );
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+
+      rerender(
+        <ControlledComposer attachments={[chip(UploadStatus.Uploading)]} />,
+      );
+      expect(screen.getByText('Uploading…')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+
+      rerender(
+        <ControlledComposer attachments={[chip(UploadStatus.Failed)]} />,
+      );
+      expect(screen.getByText("Couldn't upload")).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    });
+
+    it('explains why a file couldn’t be added', () => {
+      render(
+        <ControlledComposer attachmentError="“a.zip” can't be attached." />,
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "“a.zip” can't be attached.",
+      );
+    });
+
+    it('has no accessibility violations with files', async () => {
+      const { container } = render(
+        <ControlledComposer
+          attachments={[
+            chip(UploadStatus.Ready),
+            { ...chip(UploadStatus.Uploading, 'a.png'), previewUrl: 'blob:a' },
+          ]}
+        />,
+      );
+
+      expect(await findA11yViolations(container)).toEqual([]);
+    });
   });
 
   it('has no accessibility violations', async () => {

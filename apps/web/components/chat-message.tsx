@@ -1,5 +1,6 @@
-import { MessageAuthor } from '@cove/shared-types';
+import { type Attachment, MessageAuthor } from '@cove/shared-types';
 import type { ReactNode } from 'react';
+import { MessageAttachments } from '@/components/message-attachments';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Message,
@@ -10,7 +11,10 @@ import {
 
 interface ChatMessageProps {
   author: MessageAuthor;
-  children: ReactNode;
+  /** The message's text; a message can be only attachments. */
+  children?: ReactNode;
+  /** Files sent with it, shown above the bubble. */
+  attachments?: readonly Attachment[];
   /** Shown under the bubble, such as feedback and copy buttons. */
   actions?: ReactNode;
   /**
@@ -32,6 +36,7 @@ const AUTHOR_LABELS: Record<MessageAuthor, string> = {
 export function ChatMessage({
   author,
   children,
+  attachments = [],
   actions,
   actionsOnHover = false,
 }: Readonly<ChatMessageProps>) {
@@ -45,10 +50,20 @@ export function ChatMessage({
         </Avatar>
       )}
       <MessageContent>
-        <MessageBubble>
-          <span className="sr-only">{AUTHOR_LABELS[author]} </span>
-          {children}
-        </MessageBubble>
+        {attachments.length > 0 && (
+          <>
+            <span className="sr-only">{AUTHOR_LABELS[author]}</span>
+            <MessageAttachments attachments={attachments} />
+          </>
+        )}
+        {children ? (
+          <MessageBubble>
+            {attachments.length === 0 && (
+              <span className="sr-only">{AUTHOR_LABELS[author]} </span>
+            )}
+            {children}
+          </MessageBubble>
+        ) : null}
         {actions && (
           <MessageFooter
             data-on-hover={actionsOnHover || undefined}

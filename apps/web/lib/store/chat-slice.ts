@@ -1,8 +1,26 @@
+import type { Attachment } from '@cove/shared-types';
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { UploadStatus } from '@/lib/attachments';
 import { coveApi } from './cove-api';
 
 /** Draft key for the composer on the new-conversation screen. */
 export const NEW_CONVERSATION = 'new';
+
+/** A file in the composer, before the message is sent. */
+export interface PendingAttachment {
+  /** Ours, until the upload gives it an Attachment. */
+  localId: string;
+  name: string;
+  type: string;
+  size: number;
+  /** A local preview for images, shown while it uploads. */
+  previewUrl: string | null;
+  status: UploadStatus;
+  /** Set once the upload has finished. */
+  attachment?: Attachment;
+  /** Why the upload failed. */
+  error?: string;
+}
 
 /** State only the browser has; everything from the API lives in coveApi. */
 interface ChatState {
@@ -13,6 +31,8 @@ interface ChatState {
   knowledgeBaseHidden: boolean;
   /** The article open in the knowledge-base panel, per conversation. */
   openArticles: Record<string, string>;
+  /** Files added to the composer but not sent yet, per conversation. */
+  pendingAttachments: Record<string, PendingAttachment[]>;
 }
 
 const initialState: ChatState = {
@@ -20,7 +40,11 @@ const initialState: ChatState = {
   sidebarCollapsed: false,
   knowledgeBaseHidden: false,
   openArticles: {},
+  pendingAttachments: {},
 };
+
+/** The same empty list each time, so selectors don't re-render for nothing. */
+const NO_ATTACHMENTS: PendingAttachment[] = [];
 
 export const chatSlice = createSlice({
   name: 'chat',
@@ -47,6 +71,53 @@ export const chatSlice = createSlice({
     articleClosed(state, action: PayloadAction<string>) {
       delete state.openArticles[action.payload];
     },
+    attachmentAdded(
+      state,
+      action: PayloadAction<{ key: string; pending: PendingAttachment }>,
+    ) {
+      const { key, pending } = action.payload;
+      (state.pendingAttachments[key] ??= []).push(pending);
+    },
+    attachmentUploaded(
+      state,
+      action: PayloadAction<{
+        key: string;
+        localId: string;
+        attachment: Attachment;
+      }>,
+    ) {
+      const { key, localId, attachment } = action.payload;
+      const pending = state.pendingAttachments[key]?.find(
+        (p) => p.localId === localId,
+      );
+      if (!pending) return;
+      pending.status = UploadStatus.Ready;
+      pending.attachment = attachment;
+    },
+    attachmentFailed(
+      state,
+      action: PayloadAction<{ key: string; localId: string; error: string }>,
+    ) {
+      const { key, localId, error } = action.payload;
+      const pending = state.pendingAttachments[key]?.find(
+        (p) => p.localId === localId,
+      );
+      if (!pending) return;
+      pending.status = UploadStatus.Failed;
+      pending.error = error;
+    },
+    attachmentRemoved(
+      state,
+      action: PayloadAction<{ key: string; localId: string }>,
+    ) {
+      const { key, localId } = action.payload;
+      state.pendingAttachments[key] = (
+        state.pendingAttachments[key] ?? []
+      ).filter((p) => p.localId !== localId);
+    },
+    attachmentsCleared(state, action: PayloadAction<string>) {
+      delete state.pendingAttachments[action.payload];
+    },
   },
   // Signing out forgets drafts and open articles, so the next person on this
   // computer starts clean.
@@ -62,12 +133,19 @@ export const chatSlice = createSlice({
     selectKnowledgeBaseHidden: (state) => state.knowledgeBaseHidden,
     selectOpenArticle: (state, key: string): string | undefined =>
       state.openArticles[key],
+    selectPendingAttachments: (state, key: string) =>
+      state.pendingAttachments[key] ?? NO_ATTACHMENTS,
   },
 });
 
 export const {
   articleClosed,
   articleOpened,
+  attachmentAdded,
+  attachmentFailed,
+  attachmentRemoved,
+  attachmentsCleared,
+  attachmentUploaded,
   draftChanged,
   draftCleared,
   knowledgeBaseToggled,
@@ -77,5 +155,6 @@ export const {
   selectDraft,
   selectKnowledgeBaseHidden,
   selectOpenArticle,
+  selectPendingAttachments,
   selectSidebarCollapsed,
 } = chatSlice.selectors;

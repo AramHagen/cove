@@ -1,6 +1,6 @@
 'use client';
 
-import type { ConversationTopic } from '@cove/shared-types';
+import type { Attachment, ConversationTopic } from '@cove/shared-types';
 import { useCallback } from 'react';
 import { coveApi } from '@/lib/store/cove-api';
 
@@ -13,10 +13,17 @@ export function useStartConversation() {
     coveApi.useStartConversationMutation();
 
   const start = useCallback(
-    async (text: string, topic?: ConversationTopic) => {
+    async (
+      text: string,
+      topic?: ConversationTopic,
+      attachments: readonly Attachment[] = [],
+    ) => {
       const { conversation } = await startConversation({
         text,
         topic,
+        ...(attachments.length > 0 && {
+          attachmentIds: attachments.map(({ id }) => id),
+        }),
       }).unwrap();
       return conversation.id;
     },

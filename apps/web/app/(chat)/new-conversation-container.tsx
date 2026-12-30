@@ -1,11 +1,12 @@
 'use client';
 
-import { ConversationTopic } from '@cove/shared-types';
+import { type Attachment, ConversationTopic } from '@cove/shared-types';
 import { useRouter } from 'next/navigation';
 import { ArticleCard, articleCardId } from '@/components/article-card';
 import { Composer } from '@/components/composer';
 import { KnowledgeBasePanel } from '@/components/knowledge-base-panel';
 import { NewConversation } from '@/components/new-conversation';
+import { useAttachments } from '@/hooks/use-attachments';
 import { useComposer } from '@/hooks/use-composer';
 import { useSession } from '@/hooks/use-session';
 import { useArticle, useKnowledgeBase } from '@/hooks/use-knowledge-base';
@@ -25,6 +26,7 @@ const TOPIC_PROMPTS: Record<ConversationTopic, string> = {
 export function NewConversationContainer() {
   const router = useRouter();
   const composer = useComposer(NEW_CONVERSATION);
+  const attachments = useAttachments(NEW_CONVERSATION);
   const { start, starting } = useStartConversation();
   const voice = useVoiceInput(composer.append);
   const { user } = useSession();
@@ -41,11 +43,16 @@ export function NewConversationContainer() {
       );
   };
 
-  const begin = async (text: string, topic?: ConversationTopic) => {
+  const begin = async (
+    text: string,
+    topic?: ConversationTopic,
+    files: readonly Attachment[] = [],
+  ) => {
     if (starting) return;
     voice.stop();
-    const id = await start(text, topic);
+    const id = await start(text, topic, files);
     composer.clear();
+    if (files.length > 0) attachments.clear();
     router.push(`/c/${id}`);
   };
 
@@ -70,7 +77,13 @@ export function NewConversationContainer() {
           <Composer
             value={composer.draft}
             onValueChange={composer.setDraft}
-            onSend={() => void begin(composer.draft.trim())}
+            onSend={() =>
+              void begin(composer.draft.trim(), undefined, attachments.ready)
+            }
+            onAddFiles={attachments.add}
+            attachments={attachments.items}
+            onRemoveAttachment={attachments.remove}
+            attachmentError={attachments.error}
             onStop={() => {}}
             onVoiceInput={voice.supported ? voice.start : undefined}
             onStopVoiceInput={voice.stop}

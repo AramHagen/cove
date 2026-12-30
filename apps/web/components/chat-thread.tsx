@@ -14,7 +14,7 @@ import {
 
 /** The part of a Message the thread needs to show it. */
 export type ThreadMessage = Pick<Message, 'id' | 'author' | 'text'> &
-  Partial<Pick<Message, 'feedback'>>;
+  Partial<Pick<Message, 'feedback' | 'attachments'>>;
 
 interface ChatThreadProps {
   messages: readonly ThreadMessage[];
@@ -57,6 +57,7 @@ export function ChatThread({
               >
                 <ChatMessage
                   author={message.author}
+                  attachments={message.attachments}
                   actionsOnHover={message.id !== latestReplyId}
                   actions={
                     message.author === MessageAuthor.Ai && (

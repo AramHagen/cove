@@ -91,20 +91,52 @@ export interface Conversation {
   updatedAt: string;
 }
 
+/** A file the customer attached to a message, such as a screenshot. */
+export interface Attachment {
+  id: string;
+  name: string;
+  /** Its MIME type, e.g. "image/png". */
+  type: string;
+  /** In bytes. */
+  size: number;
+  /** Where to open or download it. */
+  url: string;
+}
+
+/** What can be attached: checked in the browser and again by the API. */
+export const ATTACHMENT_LIMITS = {
+  maxFiles: 5,
+  maxBytes: 10 * 1024 * 1024,
+  types: [
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+    'application/pdf',
+    'text/plain',
+    'text/csv',
+  ],
+} as const;
+
 export interface Message {
   id: string;
   conversationId: string;
   author: MessageAuthor;
+  /** May be empty when the message is only attachments. */
   text: string;
   createdAt: string;
   /** The customer's rating; only AI replies can have one. */
   feedback: Feedback | null;
+  /** Files sent with the message; only the customer's messages have them. */
+  attachments?: Attachment[];
 }
 
 /** POST /api/conversations: starts a conversation with its first message. */
 export interface StartConversationRequest {
   text: string;
   topic?: ConversationTopic;
+  /** Uploaded with POST /attachments first. */
+  attachmentIds?: string[];
 }
 
 export interface StartConversationResponse {
@@ -115,6 +147,8 @@ export interface StartConversationResponse {
 /** POST /api/conversations/:id/messages */
 export interface SendMessageRequest {
   text: string;
+  /** Uploaded with POST /attachments first. */
+  attachmentIds?: string[];
 }
 
 /** The customer's message and the AI's reply to it. */

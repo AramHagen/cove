@@ -1,7 +1,8 @@
 'use client';
 
-import type { Feedback, Message } from '@cove/shared-types';
+import type { Attachment, Feedback, Message } from '@cove/shared-types';
 import { useCallback, useRef } from 'react';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { coveApi } from '@/lib/store/cove-api';
 
 const NONE: Message[] = [];
@@ -12,6 +13,7 @@ const NONE: Message[] = [];
  * the reader stops it.
  */
 export function useConversation(conversationId: string) {
+  const hydrated = useHydrated();
   const { conversation } = coveApi.useGetConversationsQuery(undefined, {
     selectFromResult: ({ data }) => ({
       conversation: data?.find(({ id }) => id === conversationId),
@@ -29,8 +31,8 @@ export function useConversation(conversationId: string) {
   const inFlight = useRef<{ abort: () => void } | null>(null);
 
   const send = useCallback(
-    async (text: string) => {
-      const request = sendMessage({ conversationId, text });
+    async (text: string, attachments: Attachment[] = []) => {
+      const request = sendMessage({ conversationId, text, attachments });
       inFlight.current = request;
       try {
         await request;
@@ -51,10 +53,10 @@ export function useConversation(conversationId: string) {
   );
 
   return {
-    conversation,
-    messages,
-    isLoading,
-    isError,
+    conversation: hydrated ? conversation : undefined,
+    messages: hydrated ? messages : NONE,
+    isLoading: !hydrated || isLoading,
+    isError: hydrated && isError,
     retry: refetch,
     replyInProgress,
     send,
