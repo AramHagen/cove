@@ -3,7 +3,7 @@ import {
   ConversationStatus,
   ConversationTopic,
 } from '@cove/shared-types';
-import { BookOpen } from 'lucide-react';
+import { PanelRight } from 'lucide-react';
 import { KNOWLEDGE_BASE_ID } from '@/components/knowledge-base-panel';
 import { StatusBadge } from '@/components/status-badge';
 import { IconButton } from '@/components/ui/icon-button';
@@ -38,7 +38,7 @@ interface ConversationHeaderProps {
 
 /**
  * The top of a thread: what it's about, where it stands, and the button that
- * shows or hides the knowledge base (as on Figma's mobile thread).
+ * shows or hides the knowledge base beside it.
  */
 export function ConversationHeader({
   conversation,
@@ -61,14 +61,13 @@ export function ConversationHeader({
             knowledgeBase.hidden ? 'Show knowledge base' : 'Hide knowledge base'
           }
         >
-          {/* While the panel is open, the button has the Selected look. */}
+          {/* The same panel icon as the sidebar's toggle, for the right side. */}
           <IconButton
             label="Knowledge base"
-            icon={<BookOpen />}
+            icon={<PanelRight />}
             aria-expanded={!knowledgeBase.hidden}
             aria-controls={KNOWLEDGE_BASE_ID}
             onClick={knowledgeBase.onToggle}
-            className="aria-expanded:bg-accent-soft aria-expanded:text-accent-strong aria-expanded:hover:bg-accent-soft"
           />
         </Tooltip>
       )}

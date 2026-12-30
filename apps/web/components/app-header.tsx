@@ -27,7 +27,7 @@ export function AppHeader({
       {/* Its icon's center is 36px from the left, in line with the sidebar's. */}
       <div className="flex items-center gap-2">
         <Tooltip
-          content={sidebarHidden ? 'Open sidebar' : 'Close sidebar'}
+          content={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
           side="right"
         >
           <IconButton
@@ -40,7 +40,9 @@ export function AppHeader({
           />
         </Tooltip>
         {sidebarHidden && (
-          <Tooltip content="New conversation">
+          // Beside it: there's no room above in the top bar, and below, the
+          // pointer would cover it.
+          <Tooltip content="New conversation" side="right">
             <Link
               href="/"
               aria-label="New conversation"

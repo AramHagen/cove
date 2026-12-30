@@ -9,6 +9,11 @@ interface TooltipProps {
   content: ReactNode;
   /** The element it describes, such as an IconButton. */
   children: ReactElement;
+  /**
+   * Where it prefers to open. Above by default, so the pointer, which hangs
+   * down from its tip, doesn't cover it; Radix moves it to the other side
+   * when there isn't room.
+   */
   side?: 'top' | 'right' | 'bottom' | 'left';
   /** Keeps it open, e.g. to confirm "Copied" after a click. */
   open?: boolean;
@@ -22,7 +27,7 @@ interface TooltipProps {
 export function Tooltip({
   content,
   children,
-  side = 'bottom',
+  side = 'top',
   open,
 }: Readonly<TooltipProps>) {
   return (

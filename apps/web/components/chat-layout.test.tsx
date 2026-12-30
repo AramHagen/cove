@@ -130,8 +130,8 @@ describe('AppHeader', () => {
   });
 
   it.each([
-    [false, 'Close sidebar'],
-    [true, 'Open sidebar'],
+    [false, 'Hide sidebar'],
+    [true, 'Show sidebar'],
   ])(
     'with the sidebar hidden: %s, the tooltip says %s',
     async (collapsed, tip) => {
