@@ -64,10 +64,12 @@ describe('useConversationActions', () => {
     );
     const { result } = await renderLoaded();
 
-    await act(() =>
-      result.current.actions.remove('export-pdf').catch(() => {}),
-    );
+    let deleted = true;
+    await act(async () => {
+      deleted = await result.current.actions.remove('export-pdf');
+    });
 
+    expect(deleted).toBe(false);
     expect(titles(result)).toContain('Exporting chats to PDF');
   });
 });

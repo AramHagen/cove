@@ -3,22 +3,27 @@
 import { useCallback } from 'react';
 import { coveApi } from '@/lib/store/cove-api';
 
-/** Rename, pin and delete conversations from the sidebar's ⋯ menu. */
+/**
+ * Rename, pin and delete conversations from the sidebar's ⋯ menu. Each
+ * resolves with whether it worked; when it doesn't, the sidebar has already
+ * been put back, so callers have nothing to undo.
+ */
 export function useConversationActions() {
   const [updateConversation] = coveApi.useUpdateConversationMutation();
   const [deleteConversation] = coveApi.useDeleteConversationMutation();
 
   const rename = useCallback(
-    (id: string, title: string) => updateConversation({ id, title }).unwrap(),
+    async (id: string, title: string) =>
+      !(await updateConversation({ id, title })).error,
     [updateConversation],
   );
   const setPinned = useCallback(
-    (id: string, pinned: boolean) =>
-      updateConversation({ id, pinned }).unwrap(),
+    async (id: string, pinned: boolean) =>
+      !(await updateConversation({ id, pinned })).error,
     [updateConversation],
   );
   const remove = useCallback(
-    (id: string) => deleteConversation(id).unwrap(),
+    async (id: string) => !(await deleteConversation(id)).error,
     [deleteConversation],
   );
 

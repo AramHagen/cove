@@ -19,9 +19,8 @@ export function SidebarContainer({
   const deleteConversation = (id: string) => {
     // Leaving a deleted conversation's page first avoids loading it again.
     if (id === conversationId) router.push('/');
-    void remove(id).catch(() => {
-      // The sidebar puts it back; nothing else to undo.
-    });
+    // If deleting fails, the sidebar has already put it back.
+    void remove(id);
   };
 
   let list;
@@ -51,8 +50,8 @@ export function SidebarContainer({
         recent={recent}
         currentId={conversationId}
         hrefFor={({ id }) => `/c/${id}`}
-        onRename={(id, title) => void rename(id, title).catch(() => {})}
-        onTogglePin={(id, pinned) => void setPinned(id, pinned).catch(() => {})}
+        onRename={(id, title) => void rename(id, title)}
+        onTogglePin={(id, pinned) => void setPinned(id, pinned)}
         onDelete={deleteConversation}
       />
     );
