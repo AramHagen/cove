@@ -288,6 +288,32 @@ test('scrolls only the conversation list, keeping New conversation and the accou
   ]).toEqual(before);
 });
 
+test('keeps the knowledge base title in place while its articles scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/c/duplicate-charge');
+  const title = page.getByRole('heading', { level: 2, name: 'Knowledge base' });
+  await expect(title).toBeVisible();
+  const before = await title.boundingBox();
+  const articles = page.getByRole('button', {
+    name: /Why was I charged twice/,
+  });
+
+  await articles.hover();
+  await page.mouse.wheel(0, 600);
+
+  await expect
+    .poll(() =>
+      articles.evaluate(
+        (element) =>
+          element.closest('[data-slot="knowledge-base-body"]')?.scrollTop,
+      ),
+    )
+    .toBeGreaterThan(0);
+  expect(await title.boundingBox()).toEqual(before);
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({
