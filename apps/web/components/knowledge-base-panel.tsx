@@ -4,6 +4,7 @@ import type { Article } from '@cove/shared-types';
 import { ChevronLeft } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { ArticleCard, articleCardId } from '@/components/article-card';
+import { SlidingPanel } from '@/components/ui/sliding-panel';
 
 export const KNOWLEDGE_BASE_ID = 'knowledge-base';
 
@@ -145,22 +146,23 @@ export function KnowledgeBasePanel({
   }
 
   return (
-    <aside
-      id={KNOWLEDGE_BASE_ID}
-      hidden={hidden}
-      aria-label="Knowledge base"
-      className="flex w-75 shrink-0 flex-col border-l border-border bg-surface"
-    >
-      <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-5 pb-2.5">
-        {header}
-      </div>
-      {/* Padding inside the scrolling box, so focus rings aren't cut off. */}
-      <div
-        data-slot="knowledge-base-body"
-        className="flex min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--color-text-muted)_transparent] flex-col gap-2.5 overflow-y-auto px-4 pt-0.5 pb-5"
+    <SlidingPanel hidden={hidden} side="right">
+      <aside
+        id={KNOWLEDGE_BASE_ID}
+        aria-label="Knowledge base"
+        className="flex w-75 shrink-0 flex-col border-l border-border bg-surface"
       >
-        {body}
-      </div>
-    </aside>
+        <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-5 pb-2.5">
+          {header}
+        </div>
+        {/* Padding inside the scrolling box, so focus rings aren't cut off. */}
+        <div
+          data-slot="knowledge-base-body"
+          className="flex min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--color-text-muted)_transparent] flex-col gap-2.5 overflow-y-auto px-4 pt-0.5 pb-5"
+        >
+          {body}
+        </div>
+      </aside>
+    </SlidingPanel>
   );
 }

@@ -87,11 +87,13 @@ export function AccountMenu({
         // edges aligned, so it expands out of it.
         sideOffset={inHeader ? 8 : -FOOTER_HEIGHT}
         aria-label="Account"
+        // It grows out of where it opens from, the corner nearest the name
+        // or avatar, and folds back into it.
         className={cn(
-          'flex w-65 flex-col gap-3.5',
+          'flex w-65 origin-(--radix-popover-content-transform-origin) flex-col gap-3.5 duration-200 data-open:zoom-in-90 data-closed:zoom-out-90',
           inHeader
-            ? 'data-open:slide-in-from-top-2'
-            : 'data-open:slide-in-from-bottom-2',
+            ? 'data-open:slide-in-from-top-2 data-closed:slide-out-to-top-2'
+            : 'data-open:slide-in-from-bottom-2 data-closed:slide-out-to-bottom-2',
         )}
       >
         <div className="flex items-center gap-2.5 py-0.5">
