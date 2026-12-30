@@ -4,6 +4,7 @@ import type { ApiError } from '@cove/shared-types';
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import type { SerializedError } from '@reduxjs/toolkit';
 import { useCallback } from 'react';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { coveApi } from '@/lib/store/cove-api';
 
 export enum SessionStatus {
@@ -38,7 +39,9 @@ export function useSession() {
   // checked again, so a page would still see someone who just signed out.
   const { currentData, isError, isLoading, isFetching } =
     coveApi.useGetSessionQuery();
-  const user = isError ? undefined : currentData;
+  // Held back until hydrated, so the first render matches the server's.
+  const hydrated = useHydrated();
+  const user = !hydrated || isError ? undefined : currentData;
   const [signInMutation, signInState] = coveApi.useSignInMutation();
   const [signUpMutation, signUpState] = coveApi.useSignUpMutation();
   const [googleMutation, googleState] = coveApi.useSignInWithGoogleMutation();
@@ -48,7 +51,7 @@ export function useSession() {
   // pages don't send the reader back to sign in while it's checked.
   let status = SessionStatus.SignedOut;
   if (user) status = SessionStatus.SignedIn;
-  else if (isLoading || isFetching) status = SessionStatus.Loading;
+  else if (!hydrated || isLoading || isFetching) status = SessionStatus.Loading;
 
   const signIn = useCallback(
     async (email: string, password: string) =>

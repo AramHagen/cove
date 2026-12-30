@@ -9,6 +9,7 @@ import {
   selectKnowledgeBaseHidden,
   selectOpenArticle,
 } from '@/lib/store/chat-slice';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { coveApi } from '@/lib/store/cove-api';
 import { useAppDispatch, useAppSelector } from '@/lib/store/store';
 
@@ -20,6 +21,7 @@ const NONE: Article[] = [];
  * keeps which article is open separately for each page.
  */
 export function useKnowledgeBase(key: string, conversationId?: string) {
+  const hydrated = useHydrated();
   const suggested = coveApi.useGetSuggestedArticlesQuery(conversationId ?? '', {
     skip: !conversationId,
   });
@@ -45,7 +47,14 @@ export function useKnowledgeBase(key: string, conversationId?: string) {
     [dispatch, key],
   );
 
-  return { articles: data, isLoading, isError, openArticleId, open, close };
+  return {
+    articles: hydrated ? data : NONE,
+    isLoading: !hydrated || isLoading,
+    isError: hydrated && isError,
+    openArticleId,
+    open,
+    close,
+  };
 }
 
 /** Whether the knowledge-base panel beside conversations is hidden. */
@@ -61,11 +70,16 @@ export function useKnowledgeBasePanel() {
 
 /** One article, loaded when it's opened. */
 export function useArticle(articleId: string | undefined) {
+  const hydrated = useHydrated();
   const { data, isLoading, isError } = coveApi.useGetArticleQuery(
     articleId ?? '',
     {
       skip: !articleId,
     },
   );
-  return { article: data, isLoading, isError };
+  return {
+    article: hydrated ? data : undefined,
+    isLoading: hydrated && isLoading,
+    isError: hydrated && isError,
+  };
 }
