@@ -1,13 +1,15 @@
 import { Feedback } from '@cove/shared-types';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { findA11yViolations } from '@/test/a11y';
-import { MessageActions } from './message-actions';
+import { COPIED_FOR, MessageActions } from './message-actions';
 
-function renderActions(feedback: Feedback | null = null) {
+function renderActions(
+  feedback: Feedback | null = null,
+  onCopy = vi.fn().mockResolvedValue(undefined),
+) {
   const onFeedback = vi.fn();
-  const onCopy = vi.fn();
   const { container } = render(
     <MessageActions
       feedback={feedback}
@@ -59,6 +61,43 @@ describe('MessageActions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy reply' }));
 
     expect(onCopy).toHaveBeenCalledOnce();
+  });
+
+  it('names each button in a tooltip on hover', async () => {
+    renderActions();
+
+    await userEvent.hover(goodReply());
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Good reply');
+  });
+
+  it('turns Copy into a check mark with "Copied" for a moment', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderActions();
+    const copy = screen.getByRole('button', { name: 'Copy reply' });
+
+    await user.click(copy);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Copied');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Copied');
+    expect(copy.querySelector('.lucide-check')).not.toBeNull();
+
+    await act(() => vi.advanceTimersByTimeAsync(COPIED_FOR));
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(copy.querySelector('.lucide-copy')).not.toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('shows no check mark when copying fails', async () => {
+    renderActions(null, vi.fn().mockRejectedValue(new Error('denied')));
+    const copy = screen.getByRole('button', { name: 'Copy reply' });
+
+    await userEvent.click(copy);
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(copy.querySelector('.lucide-copy')).not.toBeNull();
   });
 
   it('has no accessibility violations', async () => {

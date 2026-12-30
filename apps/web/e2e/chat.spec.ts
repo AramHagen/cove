@@ -177,6 +177,143 @@ test('opens a popular article from the new-conversation screen', async ({
   ).toBeFocused();
 });
 
+test('shows the hand cursor on everything clickable, not on disabled buttons', async ({
+  page,
+}) => {
+  await page.goto('/c/duplicate-charge');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const cursor = (
+    name: string | RegExp,
+    role: 'button' | 'menuitem' = 'button',
+  ) =>
+    page
+      .getByRole(role, { name })
+      .first()
+      .evaluate((element) => getComputedStyle(element).cursor);
+
+  for (const name of [
+    /Aram Hagen/,
+    /^Options for/,
+    'Good reply',
+    /Why was I charged twice/,
+    'Sidebar',
+  ]) {
+    expect(await cursor(name)).toBe('pointer');
+  }
+  expect(await cursor('Send')).toBe('default');
+
+  await page
+    .getByRole('button', { name: /^Options for/ })
+    .first()
+    .click();
+  expect(await cursor('Rename', 'menuitem')).toBe('pointer');
+});
+
+test('hides the sidebar and keeps New conversation and the account in the header', async ({
+  page,
+}) => {
+  await page.goto('/c/duplicate-charge');
+  const sidebar = page.getByRole('navigation', { name: 'Conversations' });
+  await expect(sidebar).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sidebar' }).click();
+
+  await expect(sidebar).toBeHidden();
+  const account = page.getByRole('button', { name: 'Account: Aram Hagen' });
+  await expect(account).toBeVisible();
+  // Keyboard, as Next.js's dev-only indicator can sit over the top-right corner.
+  await account.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('dialog', { name: 'Account' });
+  await expect(menu).toContainText('aram@cove.app');
+  await menu.evaluate((el) =>
+    Promise.all(el.getAnimations().map(({ finished }) => finished)),
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: 'New conversation' }).click();
+  await expect(page).toHaveURL('/');
+  await page.getByRole('button', { name: 'Sidebar' }).click();
+  await expect(sidebar).toBeVisible();
+  await expect(account).toBeHidden();
+});
+
+test('hides the knowledge base and brings it back with the article open', async ({
+  page,
+}) => {
+  await page.goto('/c/upload-crash');
+  const panel = page.getByRole('complementary', { name: 'Knowledge base' });
+  await panel.getByRole('button', { name: /Fixing failed uploads/ }).click();
+  const toggle = page.getByRole('button', { name: 'Knowledge base' });
+
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await toggle.click();
+  await expect(
+    panel.getByRole('heading', { level: 2, name: 'Fixing failed uploads' }),
+  ).toBeVisible();
+});
+
+test('scrolls only the conversation list, keeping New conversation and the account in place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/');
+  const newConversation = page.getByRole('link', { name: 'New conversation' });
+  const account = page.getByRole('button', { name: /Aram Hagen/ });
+  const list = page.getByRole('region', { name: 'Recent' });
+  await expect(list).toBeVisible();
+  const before = [
+    await newConversation.boundingBox(),
+    await account.boundingBox(),
+  ];
+
+  await list.hover();
+  await page.mouse.wheel(0, 1000);
+
+  await expect
+    .poll(() =>
+      list.evaluate(
+        (element) => element.closest('[data-slot="sidebar-list"]')?.scrollTop,
+      ),
+    )
+    .toBeGreaterThan(0);
+  expect([
+    await newConversation.boundingBox(),
+    await account.boundingBox(),
+  ]).toEqual(before);
+});
+
+test('keeps the knowledge base title in place while its articles scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/c/duplicate-charge');
+  const title = page.getByRole('heading', { level: 2, name: 'Knowledge base' });
+  await expect(title).toBeVisible();
+  const before = await title.boundingBox();
+  const articles = page.getByRole('button', {
+    name: /Why was I charged twice/,
+  });
+
+  await articles.hover();
+  await page.mouse.wheel(0, 600);
+
+  await expect
+    .poll(() =>
+      articles.evaluate(
+        (element) =>
+          element.closest('[data-slot="knowledge-base-body"]')?.scrollTop,
+      ),
+    )
+    .toBeGreaterThan(0);
+  expect(await title.boundingBox()).toEqual(before);
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({

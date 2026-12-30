@@ -8,8 +8,11 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-/** How many bars the waveform shows; the newest level is last. */
-export const WAVEFORM_BARS = 48;
+/**
+ * How many levels the waveform keeps; the newest is last. Enough bars to fill
+ * the widest composer: narrower ones show only the newest and clip the rest.
+ */
+export const WAVEFORM_BARS = 200;
 const SILENCE: readonly number[] = Array<number>(WAVEFORM_BARS).fill(0);
 /** How often the waveform moves on, in milliseconds. */
 const LEVEL_INTERVAL = 60;
@@ -24,11 +27,15 @@ interface SpeechRecognitionEventLike {
   readonly resultIndex: number;
   readonly results: ArrayLike<SpeechRecognitionResultLike>;
 }
+interface SpeechRecognitionErrorEventLike {
+  readonly error: string;
+}
 interface SpeechRecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
@@ -44,12 +51,33 @@ function getSpeechRecognition(): SpeechRecognitionConstructor | undefined {
   return speech.SpeechRecognition ?? speech.webkitSpeechRecognition;
 }
 
+/** What went wrong, in the customer's words; errors left out need no message. */
+const RECOGNITION_ERRORS: Record<string, string> = {
+  'audio-capture':
+    "We couldn't hear your microphone. Check that it's connected, then try again.",
+  'not-allowed': 'Allow microphone access in your browser to use voice input.',
+  'service-not-allowed':
+    'Allow microphone access in your browser to use voice input.',
+  network:
+    "Voice input needs an internet connection. Try again when you're back online.",
+  'no-speech':
+    "We didn't hear anything. Check your microphone, then try again.",
+};
+
+export const MICROPHONE_DISCONNECTED =
+  'Your microphone was disconnected. Check your sound input, then try again.';
+
 /**
  * Measures how loud the microphone is and reports the last few levels (0 to
  * 1) for the waveform. If the microphone can't be read, the levels stay flat;
- * speech recognition doesn't depend on this. Returns a function that stops it.
+ * speech recognition doesn't depend on this. `onLost` is called if the
+ * microphone goes away, e.g. an iPhone used as a microphone disconnects.
+ * Returns a function that stops it.
  */
-function startLevelMeter(onLevels: (levels: readonly number[]) => void) {
+function startLevelMeter(
+  onLevels: (levels: readonly number[]) => void,
+  onLost: () => void,
+) {
   let stopped = false;
   let release = () => {};
 
@@ -60,6 +88,9 @@ function startLevelMeter(onLevels: (levels: readonly number[]) => void) {
         for (const track of stream.getTracks()) track.stop();
       };
       if (stopped) return stopTracks();
+      for (const track of stream.getTracks()) {
+        track.addEventListener('ended', onLost);
+      }
 
       const context = new AudioContext();
       const analyser = context.createAnalyser();
@@ -110,6 +141,8 @@ interface VoiceInput {
   interim: string;
   /** Recent microphone levels from 0 to 1, oldest first. */
   levels: readonly number[];
+  /** Why listening stopped by itself, if the customer should know; cleared on start. */
+  error: string | null;
   start: () => void;
   stop: () => void;
 }
@@ -128,6 +161,7 @@ export function useVoiceInput(onFinalText: (text: string) => void): VoiceInput {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
   const [levels, setLevels] = useState(SILENCE);
+  const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const stopMeterRef = useRef(() => {});
   const onFinalTextRef = useRef(onFinalText);
@@ -157,6 +191,10 @@ export function useVoiceInput(onFinalText: (text: string) => void): VoiceInput {
       }
       setInterim(pending.trim());
     };
+    recognition.onerror = (event) => {
+      const message = RECOGNITION_ERRORS[event.error];
+      if (message) setError(message);
+    };
     // Recognition also ends on its own, e.g. after a long silence or an error.
     recognition.onend = () => {
       recognitionRef.current = null;
@@ -169,7 +207,13 @@ export function useVoiceInput(onFinalText: (text: string) => void): VoiceInput {
     recognitionRef.current = recognition;
     recognition.start();
     setListening(true);
-    stopMeterRef.current = startLevelMeter(setLevels);
+    setError(null);
+    // Without a microphone, recognition can wait for sound forever without an
+    // error, so stop it; stopping keeps the words already heard.
+    stopMeterRef.current = startLevelMeter(setLevels, () => {
+      setError(MICROPHONE_DISCONNECTED);
+      recognition.stop();
+    });
   }, []);
 
   const stop = useCallback(() => {
@@ -184,5 +228,5 @@ export function useVoiceInput(onFinalText: (text: string) => void): VoiceInput {
     [],
   );
 
-  return { supported, listening, interim, levels, start, stop };
+  return { supported, listening, interim, levels, error, start, stop };
 }

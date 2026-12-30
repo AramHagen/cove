@@ -26,6 +26,7 @@ const COLORS = [
   ['warn-soft', 'bg-warn-soft'],
   ['good', 'bg-good'],
   ['danger', 'bg-danger'],
+  ['danger-strong', 'bg-danger-strong'],
   ['danger-contrast', 'bg-danger-contrast'],
 ] as const;
 

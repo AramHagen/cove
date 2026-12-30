@@ -40,9 +40,9 @@ const recent = [
   }),
 ];
 
-function renderSidebar(collapsed = false, currentId?: string) {
+function renderSidebar(hidden = false, currentId?: string) {
   return render(
-    <Sidebar collapsed={collapsed} onNewConversation={!currentId}>
+    <Sidebar hidden={hidden} onNewConversation={!currentId}>
       <ConversationList
         pinned={pinned}
         recent={recent}
@@ -88,13 +88,11 @@ describe('Sidebar and ConversationList', () => {
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  it('shows only New conversation when collapsed', () => {
+  it('hides completely when hidden', () => {
     renderSidebar(true);
 
-    expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(
-      screen.getByRole('link', { name: 'New conversation' }),
-    ).toBeVisible();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
   it('has no accessibility violations', async () => {
@@ -104,11 +102,23 @@ describe('Sidebar and ConversationList', () => {
   });
 });
 
+describe('Sidebar footer', () => {
+  it('shows a footer, e.g. the account menu, when given one', () => {
+    render(
+      <Sidebar onNewConversation footer={<p>Account</p>}>
+        {null}
+      </Sidebar>,
+    );
+
+    expect(screen.getByText('Account')).toBeVisible();
+  });
+});
+
 describe('AppHeader', () => {
   it('toggles the sidebar and says whether it is open', async () => {
     const onToggleSidebar = vi.fn();
     render(
-      <AppHeader sidebarCollapsed={false} onToggleSidebar={onToggleSidebar} />,
+      <AppHeader sidebarHidden={false} onToggleSidebar={onToggleSidebar} />,
     );
     const toggle = screen.getByRole('button', { name: 'Sidebar' });
 
@@ -117,6 +127,47 @@ describe('AppHeader', () => {
     await userEvent.click(toggle);
 
     expect(onToggleSidebar).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [false, 'Hide sidebar'],
+    [true, 'Show sidebar'],
+  ])(
+    'with the sidebar hidden: %s, the tooltip says %s',
+    async (collapsed, tip) => {
+      render(<AppHeader sidebarHidden={collapsed} onToggleSidebar={vi.fn()} />);
+
+      await userEvent.hover(screen.getByRole('button', { name: 'Sidebar' }));
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(tip);
+    },
+  );
+});
+
+describe('AppHeader with the sidebar hidden', () => {
+  it('offers New conversation and the account instead', () => {
+    const { rerender } = render(
+      <AppHeader
+        sidebarHidden={false}
+        onToggleSidebar={vi.fn()}
+        account={<button type="button">Account</button>}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: 'New conversation' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+
+    rerender(
+      <AppHeader
+        sidebarHidden
+        onToggleSidebar={vi.fn()}
+        account={<button type="button">Account</button>}
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'New conversation' }),
+    ).toHaveAttribute('href', '/');
+    expect(screen.getByRole('button', { name: 'Account' })).toBeVisible();
   });
 });
 
@@ -134,6 +185,34 @@ describe('ConversationHeader', () => {
       screen.getByText('Billing · Escalated to our billing team'),
     ).toBeVisible();
     expect(screen.getByText('Escalated')).toBeVisible();
+  });
+
+  it('shows or hides the knowledge base', async () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <ConversationHeader
+        conversation={conversation({})}
+        knowledgeBase={{ hidden: false, onToggle }}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Knowledge base' });
+
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-controls', 'knowledge-base');
+    await userEvent.hover(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Hide knowledge base',
+    );
+    await userEvent.click(button);
+    expect(onToggle).toHaveBeenCalledOnce();
+
+    rerender(
+      <ConversationHeader
+        conversation={conversation({})}
+        knowledgeBase={{ hidden: true, onToggle }}
+      />,
+    );
+    expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('describes each status', () => {

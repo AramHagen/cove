@@ -24,7 +24,7 @@ describe('color tokens', () => {
   it('sets the same neutral and status tokens in light and dark', () => {
     const light = tokensOf("[data-theme='light']");
 
-    expect(light).toHaveLength(15);
+    expect(light).toHaveLength(16);
     expect(tokensOf("[data-theme='dark']")).toEqual(light);
   });
 

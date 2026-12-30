@@ -3,11 +3,13 @@ import {
   chatSlice,
   draftChanged,
   draftCleared,
+  knowledgeBaseToggled,
   NEW_CONVERSATION,
   selectDraft,
   selectSidebarCollapsed,
   sidebarToggled,
 } from './chat-slice';
+import { coveApi } from './cove-api';
 import { makeStore } from './store';
 
 const reduce = chatSlice.reducer;
@@ -35,6 +37,15 @@ describe('chatSlice', () => {
     expect(reduce(state, sidebarToggled()).sidebarCollapsed).toBe(false);
   });
 
+  it('hides and shows the knowledge base', () => {
+    const state = reduce(undefined, knowledgeBaseToggled());
+
+    expect(state.knowledgeBaseHidden).toBe(true);
+    expect(reduce(state, knowledgeBaseToggled()).knowledgeBaseHidden).toBe(
+      false,
+    );
+  });
+
   it('is part of the store, with an empty draft by default', () => {
     const store = makeStore();
     store.dispatch(draftChanged({ key: 'c1', text: 'Hello' }));
@@ -42,5 +53,14 @@ describe('chatSlice', () => {
     expect(selectDraft(store.getState(), 'c1')).toBe('Hello');
     expect(selectDraft(store.getState(), 'c2')).toBe('');
     expect(selectSidebarCollapsed(store.getState())).toBe(false);
+  });
+
+  it('forgets drafts and open articles after signing out', async () => {
+    const store = makeStore();
+    store.dispatch(draftChanged({ key: 'c1', text: 'Hello' }));
+
+    await store.dispatch(coveApi.endpoints.signOut.initiate());
+
+    expect(selectDraft(store.getState(), 'c1')).toBe('');
   });
 });

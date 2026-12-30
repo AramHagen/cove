@@ -19,7 +19,8 @@ export type ThreadMessage = Pick<Message, 'id' | 'author' | 'text'> &
 interface ChatThreadProps {
   messages: readonly ThreadMessage[];
   onFeedback: (messageId: string, feedback: Feedback | null) => void;
-  onCopy: (messageId: string) => void;
+  /** Copies a reply; resolves once it's on the clipboard. */
+  onCopy: (messageId: string) => Promise<void>;
   /** True from sending a question until the reply has finished streaming. */
   replyInProgress?: boolean;
 }

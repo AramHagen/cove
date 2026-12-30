@@ -2,12 +2,13 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 // Figma "Button". Danger is for actions that can't be undone, next to a Ghost
-// Cancel.
+// Cancel. Hover moves a filled button to its -strong color, as Icon Button
+// does: darker in light mode, brighter in dark, where the text is dark.
 const VARIANTS = {
   primary: 'bg-accent text-accent-contrast hover:bg-accent-strong',
   ghost:
     'border border-border-strong bg-surface text-text hover:bg-surface-alt',
-  danger: 'bg-danger text-danger-contrast hover:opacity-90',
+  danger: 'bg-danger text-danger-contrast hover:bg-danger-strong',
 } as const;
 
 interface ButtonProps extends ComponentProps<'button'> {

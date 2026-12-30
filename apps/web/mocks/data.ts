@@ -1,11 +1,13 @@
 import {
   type Conversation,
+  type User,
   ConversationStatus,
   ConversationTopic,
   Feedback,
   type Message,
   MessageAuthor,
 } from '@cove/shared-types';
+import { DEMO_USER } from './session';
 
 /**
  * Seed data for the mock API: the customer's conversations from the Figma
@@ -15,6 +17,8 @@ import {
 export interface MockDatabase {
   conversations: Conversation[];
   messages: Message[];
+  /** Accounts, with the password the mock checks at sign-in. */
+  users: (User & { password: string })[];
 }
 
 const conversations: Conversation[] = [
@@ -142,5 +146,9 @@ export function createMockDatabase(): MockDatabase {
       feedback: message.feedback ?? null,
     }));
   });
-  return { conversations: structuredClone(conversations), messages };
+  return {
+    conversations: structuredClone(conversations),
+    messages,
+    users: [{ ...DEMO_USER }],
+  };
 }

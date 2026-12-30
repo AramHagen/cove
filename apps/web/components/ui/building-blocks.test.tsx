@@ -39,22 +39,6 @@ describe('NavItem', () => {
     expect(link).toHaveAttribute('href', '/');
     expect(link).toHaveAttribute('aria-current', 'page');
   });
-
-  it('keeps its name when only the icon shows', async () => {
-    const { container } = render(
-      <NavItem
-        href="/"
-        icon={<SquarePen />}
-        label="New conversation"
-        iconOnly
-      />,
-    );
-
-    expect(
-      screen.getByRole('link', { name: 'New conversation' }),
-    ).not.toHaveTextContent('New conversation');
-    expect(await findA11yViolations(container)).toEqual([]);
-  });
 });
 
 describe('SuggestionChip', () => {

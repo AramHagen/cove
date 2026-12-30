@@ -22,7 +22,7 @@ const messages: ThreadMessage[] = [
 
 function renderThread(replyInProgress = false) {
   const onFeedback = vi.fn();
-  const onCopy = vi.fn();
+  const onCopy = vi.fn().mockResolvedValue(undefined);
   const { container } = render(
     <ChatThread
       messages={messages}

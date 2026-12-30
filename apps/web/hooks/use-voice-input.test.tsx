@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useVoiceInput, WAVEFORM_BARS } from './use-voice-input';
+import {
+  MICROPHONE_DISCONNECTED,
+  useVoiceInput,
+  WAVEFORM_BARS,
+} from './use-voice-input';
 
 type Result = { isFinal: boolean; 0: { transcript: string } };
 
@@ -12,6 +16,7 @@ class FakeRecognition {
   lang = '';
   onresult:
     ((event: { resultIndex: number; results: Result[] }) => void) | null = null;
+  onerror: ((event: { error: string }) => void) | null = null;
   onend: (() => void) | null = null;
   start = vi.fn();
   stop = vi.fn(() => this.onend?.());
@@ -105,6 +110,31 @@ describe('useVoiceInput', () => {
     expect(result.current.listening).toBe(false);
   });
 
+  it('explains why listening stopped, until it starts again', () => {
+    const { result } = renderHook(() => useVoiceInput(vi.fn()));
+    act(() => result.current.start());
+
+    act(() => {
+      recognition().onerror?.({ error: 'audio-capture' });
+      recognition().onend?.();
+    });
+
+    expect(result.current.listening).toBe(false);
+    expect(result.current.error).toMatch(/couldn't hear your microphone/);
+
+    act(() => result.current.start());
+    expect(result.current.error).toBeNull();
+  });
+
+  it('says nothing when listening was stopped on purpose', () => {
+    const { result } = renderHook(() => useVoiceInput(vi.fn()));
+    act(() => result.current.start());
+
+    act(() => recognition().onerror?.({ error: 'aborted' }));
+
+    expect(result.current.error).toBeNull();
+  });
+
   it('stops recognition when the composer goes away', () => {
     const { result, unmount } = renderHook(() => useVoiceInput(vi.fn()));
     act(() => result.current.start());
@@ -116,7 +146,13 @@ describe('useVoiceInput', () => {
 
   describe('microphone level', () => {
     function fakeMicrophone(peak: number) {
-      const track = { stop: vi.fn() };
+      const track = {
+        stop: vi.fn(),
+        ended: () => {},
+        addEventListener: (_type: 'ended', listener: () => void) => {
+          track.ended = listener;
+        },
+      };
       const close = vi.fn().mockResolvedValue(undefined);
       class FakeAudioContext {
         createAnalyser() {
@@ -166,6 +202,20 @@ describe('useVoiceInput', () => {
       expect(track.stop).toHaveBeenCalled();
       expect(close).toHaveBeenCalled();
       expect(result.current.levels.every((level) => level === 0)).toBe(true);
+    });
+
+    it('stops listening when the microphone disconnects', async () => {
+      const { track } = fakeMicrophone(32);
+      const onFinalText = vi.fn();
+      const { result } = renderHook(() => useVoiceInput(onFinalText));
+      act(() => result.current.start());
+      await waitFor(() => expect(result.current.levels.at(-1)).toBe(0.5));
+
+      act(() => track.ended());
+
+      expect(recognition().stop).toHaveBeenCalledOnce();
+      expect(result.current.listening).toBe(false);
+      expect(result.current.error).toBe(MICROPHONE_DISCONNECTED);
     });
 
     it('keeps the waveform flat without microphone access', async () => {

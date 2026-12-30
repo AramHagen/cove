@@ -21,7 +21,7 @@ const SWATCHES: Record<Accent, { label: string; className: string }> = {
   blue: { label: 'Blue', className: 'bg-swatch-blue' },
 };
 
-interface AppearanceMenuProps {
+export interface AppearanceMenuProps {
   modes: readonly ThemeMode[];
   mode: ThemeMode;
   onModeChange: (mode: ThemeMode) => void;
@@ -37,8 +37,11 @@ function isOneOf<Option extends string>(
   return options.some((option) => option === value);
 }
 
-/** Figma "Menu/Appearance": picks the theme and the accent color. */
-export function AppearanceMenu({
+/**
+ * Picks the theme and the accent color: the Appearance section of Figma's
+ * Menu/Appearance and Menu/Account.
+ */
+export function AppearanceSettings({
   modes,
   mode,
   onModeChange,
@@ -52,7 +55,7 @@ export function AppearanceMenu({
     <div
       role="group"
       aria-labelledby={`${id}-title`}
-      className="flex w-65 flex-col gap-3.5 rounded-lg border border-border bg-surface p-3.5 text-text shadow-default"
+      className="flex flex-col gap-3.5 text-text"
     >
       <p id={`${id}-title`} className="text-label-medium">
         Appearance
@@ -105,6 +108,15 @@ export function AppearanceMenu({
           ))}
         </RadioGroup>
       </div>
+    </div>
+  );
+}
+
+/** Figma "Menu/Appearance": the appearance settings on their own card. */
+export function AppearanceMenu(props: Readonly<AppearanceMenuProps>) {
+  return (
+    <div className="w-65 rounded-lg border border-border bg-surface p-3.5 shadow-default">
+      <AppearanceSettings {...props} />
     </div>
   );
 }

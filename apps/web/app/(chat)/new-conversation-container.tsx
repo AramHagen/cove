@@ -7,6 +7,7 @@ import { Composer } from '@/components/composer';
 import { KnowledgeBasePanel } from '@/components/knowledge-base-panel';
 import { NewConversation } from '@/components/new-conversation';
 import { useComposer } from '@/hooks/use-composer';
+import { useSession } from '@/hooks/use-session';
 import { useArticle, useKnowledgeBase } from '@/hooks/use-knowledge-base';
 import { useStartConversation } from '@/hooks/use-start-conversation';
 import { useVoiceInput } from '@/hooks/use-voice-input';
@@ -26,6 +27,7 @@ export function NewConversationContainer() {
   const composer = useComposer(NEW_CONVERSATION);
   const { start, starting } = useStartConversation();
   const voice = useVoiceInput(composer.append);
+  const { user } = useSession();
   const kb = useKnowledgeBase(NEW_CONVERSATION);
   const { article, isLoading: articleLoading } = useArticle(kb.openArticleId);
 
@@ -50,6 +52,7 @@ export function NewConversationContainer() {
   return (
     <div className="flex min-h-0 flex-1">
       <NewConversation
+        name={user?.name.split(' ')[0]}
         busy={starting}
         articles={
           kb.articles.length > 0 && (

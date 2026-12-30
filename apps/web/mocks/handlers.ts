@@ -6,12 +6,15 @@ import {
   MessageAuthor,
   type RateMessageRequest,
   type SendMessageRequest,
+  type SignInRequest,
+  type SignUpRequest,
   type StartConversationRequest,
   type UpdateConversationRequest,
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
 import { ARTICLES, POPULAR, SUGGESTED } from './articles';
 import type { MockDatabase } from './data';
+import type { SessionStore } from './session';
 
 const TITLES: Record<ConversationTopic, string> = {
   [ConversationTopic.Billing]: 'Billing & refunds',
@@ -51,7 +54,22 @@ interface HandlerOptions {
   apiUrl: string;
   /** How long the AI takes to reply. Zero in unit tests. */
   replyDelay: number;
+  /** Who is signed in. */
+  session: SessionStore;
 }
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD = 8;
+
+/** A user without the password, as the API returns it. */
+const publicUser = ({ id, name, email }: MockDatabase['users'][number]) => ({
+  id,
+  name,
+  email,
+});
+
+const failure = (error: string, status: number) =>
+  HttpResponse.json({ error }, { status });
 
 /**
  * Request handlers that behave like apps/api, backed by an in-memory
@@ -59,7 +77,7 @@ interface HandlerOptions {
  */
 export function createHandlers(
   db: MockDatabase,
-  { apiUrl, replyDelay }: HandlerOptions,
+  { apiUrl, replyDelay, session }: HandlerOptions,
 ) {
   let nextId = 1;
   const id = (prefix: string) =>
@@ -89,7 +107,58 @@ export function createHandlers(
       conversation.status = ConversationStatus.Escalated;
   };
 
+  const signIn = (user: MockDatabase['users'][number]) => {
+    session.set(user.id);
+    return HttpResponse.json(publicUser(user));
+  };
+
   return [
+    http.get(`${apiUrl}/auth/session`, () => {
+      const user = db.users.find(({ id }) => id === session.get());
+      return user
+        ? HttpResponse.json(publicUser(user))
+        : failure('Not signed in', 401);
+    }),
+
+    http.post(`${apiUrl}/auth/sign-in`, async ({ request }) => {
+      const { email, password } = (await request.json()) as SignInRequest;
+      const user = db.users.find((u) => u.email === email.trim().toLowerCase());
+      if (!user || user.password !== password) {
+        return failure('Incorrect email or password', 401);
+      }
+      return signIn(user);
+    }),
+
+    http.post(`${apiUrl}/auth/sign-up`, async ({ request }) => {
+      const { name, email, password } = (await request.json()) as SignUpRequest;
+      const address = email.trim().toLowerCase();
+      if (!name.trim()) return failure('Enter your name', 400);
+      if (!EMAIL.test(address))
+        return failure('Enter a valid email address', 400);
+      if (password.length < MIN_PASSWORD) {
+        return failure(`Use at least ${MIN_PASSWORD} characters`, 400);
+      }
+      if (db.users.some((u) => u.email === address)) {
+        return failure('An account with this email already exists', 409);
+      }
+      const user = {
+        id: id('user'),
+        name: name.trim(),
+        email: address,
+        password,
+      };
+      db.users.push(user);
+      return signIn(user);
+    }),
+
+    // Real Google sign-in comes with apps/api; the mock signs in the demo user.
+    http.post(`${apiUrl}/auth/google`, () => signIn(db.users[0])),
+
+    http.post(`${apiUrl}/auth/sign-out`, () => {
+      session.set(null);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
     http.get(`${apiUrl}/conversations`, () =>
       HttpResponse.json(
         [...db.conversations].sort((a, b) =>
