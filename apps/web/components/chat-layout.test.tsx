@@ -104,6 +104,18 @@ describe('Sidebar and ConversationList', () => {
   });
 });
 
+describe('Sidebar footer', () => {
+  it('shows a footer, e.g. the account menu, when given one', () => {
+    render(
+      <Sidebar collapsed={false} onNewConversation footer={<p>Account</p>}>
+        {null}
+      </Sidebar>,
+    );
+
+    expect(screen.getByText('Account')).toBeVisible();
+  });
+});
+
 describe('AppHeader', () => {
   it('toggles the sidebar and says whether it is open', async () => {
     const onToggleSidebar = vi.fn();

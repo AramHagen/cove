@@ -11,6 +11,8 @@ interface SidebarProps {
   onNewConversation: boolean;
   /** The conversation list, or its loading or error state. */
   children: ReactNode;
+  /** Shown at the bottom, e.g. the account menu. */
+  footer?: ReactNode;
 }
 
 /**
@@ -21,6 +23,7 @@ export function Sidebar({
   collapsed,
   onNewConversation,
   children,
+  footer,
 }: Readonly<SidebarProps>) {
   return (
     <nav
@@ -45,6 +48,16 @@ export function Sidebar({
           </h2>
           {children}
         </>
+      )}
+      {footer && (
+        <div
+          className={cn(
+            'mt-auto border-t border-border pt-2.5',
+            collapsed ? '' : 'w-full',
+          )}
+        >
+          {footer}
+        </div>
       )}
     </nav>
   );
