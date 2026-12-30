@@ -72,9 +72,12 @@ test('starts a conversation with only a pasted screenshot', async ({
     [...PNG],
   );
 
+  // An image shows as its picture alone.
   await expect(
-    page.getByRole('list', { name: 'Attached files' }).getByRole('listitem'),
-  ).toContainText('screenshot.png');
+    page
+      .getByRole('list', { name: 'Attached files' })
+      .getByRole('img', { name: 'screenshot.png' }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
   await page.getByRole('button', { name: 'Send' }).click();
 

@@ -302,6 +302,37 @@ describe('Composer', () => {
       expect(onRemoveAttachment).toHaveBeenCalledExactlyOnceWith('invoice.pdf');
     });
 
+    it('shows an image as its picture alone, still named and removable', async () => {
+      const onRemoveAttachment = vi.fn();
+      const image = (status: UploadStatus): ComposerAttachment => ({
+        ...chip(status, 'error.png'),
+        previewUrl: 'blob:test/error',
+      });
+      const { rerender } = render(
+        <ControlledComposer
+          attachments={[image(UploadStatus.Ready)]}
+          onRemoveAttachment={onRemoveAttachment}
+        />,
+      );
+
+      const list = screen.getByRole('list', { name: 'Attached files' });
+      expect(screen.getByRole('img', { name: 'error.png' })).toBeVisible();
+      expect(list).not.toHaveTextContent('error.png');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Remove error.png' }),
+      );
+      expect(onRemoveAttachment).toHaveBeenCalledExactlyOnceWith('error.png');
+
+      rerender(
+        <ControlledComposer attachments={[image(UploadStatus.Uploading)]} />,
+      );
+      expect(list).toHaveTextContent('Uploading');
+      rerender(
+        <ControlledComposer attachments={[image(UploadStatus.Failed)]} />,
+      );
+      expect(list).toHaveTextContent("Couldn't upload");
+    });
+
     it('sends files without words, but not while one uploads or failed', () => {
       const { rerender } = render(
         <ControlledComposer attachments={[chip(UploadStatus.Ready)]} />,

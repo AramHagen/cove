@@ -1,4 +1,4 @@
-import { FileText, X } from 'lucide-react';
+import { CircleAlert, FileText, LoaderCircle, X } from 'lucide-react';
 import Image from 'next/image';
 import { IconButton } from '@/components/ui/icon-button';
 import { formatFileSize, UploadStatus } from '@/lib/attachments';
@@ -36,16 +36,76 @@ export function AttachmentThumbnail({
   );
 }
 
+interface AttachmentChipProps {
+  attachment: ComposerAttachment;
+  onRemove: () => void;
+}
+
 /**
- * A file added to the composer: its preview, name and size, and a button to
- * remove it. While it uploads it says so; if the upload fails it says why.
+ * An image added to the composer: only the picture, as the picture says what
+ * it is. The remove button sits on its corner, shown on hover or focus (and
+ * always on touch screens); a spinner covers it while it uploads.
+ */
+function ImageTile({ attachment, onRemove }: Readonly<AttachmentChipProps>) {
+  const { name, previewUrl, status, error } = attachment;
+  const failed = status === UploadStatus.Failed;
+  const uploading = status === UploadStatus.Uploading;
+
+  return (
+    <li aria-busy={uploading} className="group/tile relative size-16 shrink-0">
+      <Image
+        src={previewUrl ?? ''}
+        alt={name}
+        width={64}
+        height={64}
+        unoptimized
+        className={cn(
+          'size-16 rounded-lg border object-cover',
+          failed ? 'border-2 border-danger' : 'border-border',
+        )}
+      />
+      {(uploading || failed) && (
+        <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-surface/70 [&_svg]:size-5 [&_svg]:stroke-2">
+          {uploading ? (
+            <LoaderCircle
+              aria-hidden
+              className="animate-spin text-text motion-reduce:animate-none"
+            />
+          ) : (
+            <CircleAlert aria-hidden className="text-danger" />
+          )}
+          <span className="sr-only">
+            {uploading ? 'Uploading' : (error ?? "Couldn't upload")}
+          </span>
+        </span>
+      )}
+      <button
+        type="button"
+        aria-label={`Remove ${name}`}
+        onClick={onRemove}
+        className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-text text-bg opacity-0 shadow-default outline-none group-hover/tile:opacity-100 focus-visible:opacity-100 focus-visible:shadow-focus pointer-coarse:opacity-100 [&_svg]:size-3 [&_svg]:stroke-2"
+      >
+        <X aria-hidden />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * A file added to the composer. Images show as their picture alone; other
+ * files show an icon, name and size. Each has a button to remove it. While it
+ * uploads it says so; if the upload fails it says why.
  */
 export function AttachmentChip({
   attachment,
   onRemove,
-}: Readonly<{ attachment: ComposerAttachment; onRemove: () => void }>) {
+}: Readonly<AttachmentChipProps>) {
   const { name, size, previewUrl, status, error } = attachment;
   const failed = status === UploadStatus.Failed;
+
+  if (previewUrl) {
+    return <ImageTile attachment={attachment} onRemove={onRemove} />;
+  }
 
   let detail = formatFileSize(size);
   if (status === UploadStatus.Uploading) detail = 'Uploading…';
@@ -59,7 +119,7 @@ export function AttachmentChip({
         failed ? 'border-danger' : 'border-border',
       )}
     >
-      <AttachmentThumbnail previewUrl={previewUrl} />
+      <AttachmentThumbnail previewUrl={null} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="truncate text-label-small text-text">{name}</p>
         <p

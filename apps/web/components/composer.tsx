@@ -169,7 +169,7 @@ export function Composer({
       {attachments.length > 0 && (
         <ul
           aria-label="Attached files"
-          className="flex flex-wrap gap-2 pr-3 pb-2.5 pl-1"
+          className="flex flex-wrap items-center gap-2 pt-1 pr-3 pb-2.5 pl-1"
         >
           {attachments.map((attachment) => (
             <AttachmentChip
