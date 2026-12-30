@@ -258,6 +258,36 @@ test('hides the knowledge base and brings it back with the article open', async 
   ).toBeVisible();
 });
 
+test('scrolls only the conversation list, keeping New conversation and the account in place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/');
+  const newConversation = page.getByRole('link', { name: 'New conversation' });
+  const account = page.getByRole('button', { name: /Aram Hagen/ });
+  const list = page.getByRole('region', { name: 'Recent' });
+  await expect(list).toBeVisible();
+  const before = [
+    await newConversation.boundingBox(),
+    await account.boundingBox(),
+  ];
+
+  await list.hover();
+  await page.mouse.wheel(0, 1000);
+
+  await expect
+    .poll(() =>
+      list.evaluate(
+        (element) => element.closest('[data-slot="sidebar-list"]')?.scrollTop,
+      ),
+    )
+    .toBeGreaterThan(0);
+  expect([
+    await newConversation.boundingBox(),
+    await account.boundingBox(),
+  ]).toEqual(before);
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({
