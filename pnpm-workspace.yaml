@@ -3,5 +3,8 @@ packages:
   - 'packages/*'
 
 # esbuild (via tsx) works without its install script, so keep it blocked.
+# mongodb-memory-server downloads MongoDB the first time a test starts it,
+# so it needs no install script either.
 allowBuilds:
   esbuild: false
+  mongodb-memory-server: false
