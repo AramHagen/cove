@@ -91,6 +91,20 @@ export interface Conversation {
   updatedAt: string;
 }
 
+/** A conversation started from a topic is titled by it. */
+export const TOPIC_TITLES: Record<ConversationTopic, string> = {
+  [ConversationTopic.Billing]: 'Billing & refunds',
+  [ConversationTopic.Account]: 'Account & sign-in',
+  [ConversationTopic.Problem]: 'Report a problem',
+  [ConversationTopic.Plans]: 'Plans & pricing',
+};
+
+/** The first line of a text, short enough for a title or preview. */
+export function previewOf(text: string, length = 60): string {
+  const line = (text.split('\n')[0] ?? '').trim();
+  return line.length > length ? `${line.slice(0, length - 1)}…` : line;
+}
+
 /** A file the customer attached to a message, such as a screenshot. */
 export interface Attachment {
   id: string;

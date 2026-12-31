@@ -6,12 +6,14 @@ import {
   ConversationTopic,
   type Message,
   MessageAuthor,
+  previewOf,
   type RateMessageRequest,
   ReplyEvent,
   type SendMessageRequest,
   type SignInRequest,
   type SignUpRequest,
   type StartConversationRequest,
+  TOPIC_TITLES,
   type UpdateConversationRequest,
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
@@ -19,13 +21,6 @@ import { formatEvent } from '@/lib/sse';
 import { ARTICLES, POPULAR, SUGGESTED } from '@cove/seed-data';
 import type { MockDatabase } from './data';
 import type { SessionStore } from './session';
-
-const TITLES: Record<ConversationTopic, string> = {
-  [ConversationTopic.Billing]: 'Billing & refunds',
-  [ConversationTopic.Account]: 'Account & sign-in',
-  [ConversationTopic.Problem]: 'Report a problem',
-  [ConversationTopic.Plans]: 'Plans & pricing',
-};
 
 const ESCALATION = /\b(person|human|agent|someone|again|second time)\b/i;
 
@@ -55,12 +50,6 @@ function replyToFiles(attachments: readonly Attachment[]): string {
       ? `“${attachments[0].name}”`
       : `the ${attachments.length} files`;
   return `Thanks, I've got ${what}. What would you like me to look at?`;
-}
-
-/** The first line of a message, short enough for the conversation list. */
-function summarise(text: string, length = 60) {
-  const line = text.split('\n')[0].trim();
-  return line.length > length ? `${line.slice(0, length - 1)}…` : line;
 }
 
 interface HandlerOptions {
@@ -119,7 +108,7 @@ export function createHandlers(
   };
 
   const touch = (conversation: Conversation, text: string) => {
-    conversation.preview = summarise(text);
+    conversation.preview = previewOf(text);
     conversation.updatedAt = new Date().toISOString();
     if (ESCALATION.test(text))
       conversation.status = ConversationStatus.Escalated;
@@ -259,8 +248,8 @@ export function createHandlers(
       const conversation: Conversation = {
         id: id('conversation'),
         title: topic
-          ? TITLES[topic]
-          : summarise(text, 40) || summarise(attachments[0].name, 40),
+          ? TOPIC_TITLES[topic]
+          : previewOf(text, 40) || previewOf(attachments[0].name, 40),
         topic: topic ?? ConversationTopic.Problem,
         status: ConversationStatus.Open,
         pinned: false,
