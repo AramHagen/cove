@@ -13,6 +13,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@cove/seed-data": "workspace:*",
     "@cove/shared-types": "workspace:*",
     "@reduxjs/toolkit": "^2.17.0",
     "@shadcn/react": "^0.3.1",

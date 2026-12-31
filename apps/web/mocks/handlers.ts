@@ -16,7 +16,7 @@ import {
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
 import { formatEvent } from '@/lib/sse';
-import { ARTICLES, POPULAR, SUGGESTED } from './articles';
+import { ARTICLES, POPULAR, SUGGESTED } from '@cove/seed-data';
 import type { MockDatabase } from './data';
 import type { SessionStore } from './session';
 

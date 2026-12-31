@@ -21,6 +21,7 @@
   "packageManager": "pnpm@12.31.0",
   "type": "module",
   "dependencies": {
+    "@cove/seed-data": "workspace:*",
     "@cove/shared-types": "workspace:*",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
