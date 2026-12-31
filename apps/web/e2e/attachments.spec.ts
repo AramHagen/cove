@@ -45,7 +45,12 @@ test('attaches a screenshot and a PDF, refuses a zip, and sends them', async ({
   await expect(attached).toBeHidden();
   const sent = page.getByRole('list', { name: 'Attachments' }).last();
   await expect(sent.getByRole('link', { name: 'error.png' })).toBeVisible();
-  await expect(page.getByText('Here is the error')).toBeVisible();
+  // In the thread; the sidebar's preview shows the same words.
+  await expect(
+    page
+      .getByRole('region', { name: 'Messages' })
+      .getByText('Here is the error'),
+  ).toBeVisible();
 });
 
 test('starts a conversation with only a pasted screenshot', async ({
