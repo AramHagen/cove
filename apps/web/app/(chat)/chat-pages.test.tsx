@@ -230,7 +230,10 @@ describe('conversation page', () => {
         name: 'Duplicate charge on March invoice',
       }),
     ).toBeVisible();
-    expect(screen.getByText(/escalating this to a specialist/)).toBeVisible();
+    // The messages load separately from the title.
+    expect(
+      await screen.findByText(/escalating this to a specialist/),
+    ).toBeVisible();
     const panel = screen.getByRole('complementary', { name: 'Knowledge base' });
     expect(
       await within(panel).findByRole('button', {

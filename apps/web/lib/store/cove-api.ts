@@ -5,6 +5,8 @@ import {
   type Message,
   MessageAuthor,
   type RateMessageRequest,
+  ReplyEvent,
+  type ReplyDelta,
   type SendMessageRequest,
   type SignInRequest,
   type SignUpRequest,
@@ -23,6 +25,7 @@ import {
 } from '@reduxjs/toolkit/query/react';
 import { environment } from '@/lib/environment';
 import { whenMockApiReady } from '@/lib/mock-api';
+import { readEvents } from '@/lib/sse';
 
 const fetchFromApi = fetchBaseQuery({ baseUrl: environment.apiUrl });
 
@@ -36,12 +39,12 @@ const baseQuery: BaseQueryFn<
   return fetchFromApi(args, api, extraOptions);
 };
 
-/** True when a request failed because it was aborted, e.g. by Stop. */
-function wasStopped(failure: unknown) {
-  return (
-    (failure as { error?: { name?: string } }).error?.name === 'AbortError'
-  );
-}
+/** The id a reply has in the cache while it streams in. */
+export const streamingReplyId = (conversationId: string) =>
+  `streaming-${conversationId}`;
+
+/** A reply stopped part-way: kept as written, not yet loaded back as saved. */
+export const STOPPED_REPLY_PREFIX = 'stopped-';
 
 /**
  * Everything the web app asks apps/api for. RTK Query caches each answer in
@@ -129,17 +132,6 @@ export const coveApi = createApi({
       >({
         query: (body) => ({ url: 'conversations', method: 'POST', body }),
         invalidatesTags: ['Conversation'],
-        // The new conversation opens straight away, without loading again.
-        async onQueryStarted(_request, { dispatch, queryFulfilled }) {
-          const { data } = await queryFulfilled;
-          await dispatch(
-            coveApi.util.upsertQueryData(
-              'getMessages',
-              data.conversation.id,
-              data.messages,
-            ),
-          );
-        },
       }),
 
       // A file goes up on its own first; messages then refer to it by id.
@@ -198,16 +190,111 @@ export const coveApi = createApi({
                 (draft) => {
                   const index = draft.findIndex(({ id }) => id === pendingId);
                   draft.splice(index, index === -1 ? 0 : 1, data.message);
-                  draft.push(data.reply);
                 },
               ),
             );
-          } catch (failure) {
-            // Stopped by the reader: the message was sent, only the reply is
-            // dropped. Any other failure takes the message back out.
-            if (!wasStopped(failure)) pending.undo();
+          } catch {
+            // Not sent: the message comes back out.
+            pending.undo();
           }
         },
+      }),
+
+      /**
+       * Streams the AI's reply to the latest message into the conversation's
+       * messages: it appears at once, grows with each piece of text, and is
+       * replaced by the saved reply when it's done. Abort it to stop the
+       * reply; what was written so far stays. A stream, so not baseQuery's
+       * fetch that reads one answer.
+       */
+      streamReply: build.mutation<Message | null, string>({
+        async queryFn(conversationId, { dispatch, signal }) {
+          const streamingId = streamingReplyId(conversationId);
+          const update = (recipe: (draft: Message[]) => void) =>
+            dispatch(
+              coveApi.util.updateQueryData(
+                'getMessages',
+                conversationId,
+                recipe,
+              ),
+            );
+          const replace = (by?: Message) =>
+            update((draft) => {
+              const index = draft.findIndex(({ id }) => id === streamingId);
+              if (index === -1) return;
+              if (by) draft.splice(index, 1, by);
+              else draft.splice(index, 1);
+            });
+
+          update((draft) => {
+            draft.push({
+              id: streamingId,
+              conversationId,
+              author: MessageAuthor.Ai,
+              text: '',
+              createdAt: new Date().toISOString(),
+              feedback: null,
+            });
+          });
+
+          try {
+            await whenMockApiReady();
+            const response = await fetch(
+              `${environment.apiUrl}/conversations/${conversationId}/reply`,
+              {
+                method: 'POST',
+                headers: { Accept: 'text/event-stream' },
+                signal,
+              },
+            );
+            if (!response.ok || !response.body) {
+              replace();
+              return {
+                error: {
+                  status: response.status,
+                  data: await response.json().catch(() => undefined),
+                },
+              };
+            }
+            let saved: Message | undefined;
+            await readEvents(response.body, ({ event, data }) => {
+              if (event === ReplyEvent.Delta) {
+                update((draft) => {
+                  const reply = draft.find(({ id }) => id === streamingId);
+                  if (reply) reply.text += (data as ReplyDelta).text;
+                });
+              } else if (event === ReplyEvent.Done) {
+                saved = data as Message;
+              }
+            });
+            if (!saved) {
+              replace();
+              return { error: { status: 'CUSTOM_ERROR', error: 'No reply' } };
+            }
+            replace(saved);
+            return { data: saved };
+          } catch (failure) {
+            if (signal.aborted) {
+              // Stopped: keep what was written, under an id of its own; the
+              // API has kept it too.
+              update((draft) => {
+                const index = draft.findIndex(({ id }) => id === streamingId);
+                if (index === -1) return;
+                const reply = draft[index];
+                if (reply.text.trim()) {
+                  reply.id = `${STOPPED_REPLY_PREFIX}${Date.now()}`;
+                  reply.text = reply.text.trimEnd();
+                } else {
+                  draft.splice(index, 1);
+                }
+              });
+              return { data: null };
+            }
+            replace();
+            return { error: { status: 'FETCH_ERROR', error: String(failure) } };
+          }
+        },
+        invalidatesTags: ['Conversation'],
       }),
 
       updateConversation: build.mutation<

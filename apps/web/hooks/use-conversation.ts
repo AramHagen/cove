@@ -1,16 +1,32 @@
 'use client';
 
 import type { Attachment, Feedback, Message } from '@cove/shared-types';
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useHydrated } from '@/hooks/use-hydrated';
-import { coveApi } from '@/lib/store/cove-api';
+import { replyCancelled, selectReplying } from '@/lib/store/chat-slice';
+import {
+  coveApi,
+  STOPPED_REPLY_PREFIX,
+  streamingReplyId,
+} from '@/lib/store/cove-api';
+import { startReply, stopReply } from '@/lib/store/replies';
+import { useAppDispatch, useAppSelector } from '@/lib/store/store';
 
-const NONE: Message[] = [];
+/** A message as the thread shows it. */
+export type ThreadEntry = Message & {
+  /** The AI's reply, still being written. */
+  streaming?: boolean;
+  /** A reply stopped part-way, not yet loaded back as saved. */
+  stopped?: boolean;
+};
+
+const NONE: ThreadEntry[] = [];
 
 /**
  * One conversation: its details, messages, and what the reader can do in it.
- * `replyInProgress` is true from sending a message until the reply arrives or
- * the reader stops it.
+ * Sending saves the message, then the AI's reply streams in.
+ * `replyInProgress` is true from sending until the reply has finished, failed
+ * or been stopped.
  */
 export function useConversation(conversationId: string) {
   const hydrated = useHydrated();
@@ -20,31 +36,53 @@ export function useConversation(conversationId: string) {
     }),
   });
   const {
-    data: messages = NONE,
+    data = NONE,
     isLoading,
     isError,
     refetch,
   } = coveApi.useGetMessagesQuery(conversationId);
-  const [sendMessage, { isLoading: replyInProgress }] =
-    coveApi.useSendMessageMutation();
+  const [sendMessage] = coveApi.useSendMessageMutation();
   const [rateMessage] = coveApi.useRateMessageMutation();
-  const inFlight = useRef<{ abort: () => void } | null>(null);
+  const replyInProgress = useAppSelector((state) =>
+    selectReplying(state, conversationId),
+  );
+  const dispatch = useAppDispatch();
+  // Stop pressed while the message was still being sent: no reply then.
+  const stopRequested = useRef(false);
+
+  const messages = useMemo(
+    () =>
+      data.map((message): ThreadEntry => {
+        if (message.id === streamingReplyId(conversationId)) {
+          return { ...message, streaming: true };
+        }
+        if (message.id.startsWith(STOPPED_REPLY_PREFIX)) {
+          return { ...message, stopped: true };
+        }
+        return message;
+      }),
+    [conversationId, data],
+  );
 
   const send = useCallback(
     async (text: string, attachments: Attachment[] = []) => {
-      const request = sendMessage({ conversationId, text, attachments });
-      inFlight.current = request;
-      try {
-        await request;
-      } finally {
-        if (inFlight.current === request) inFlight.current = null;
+      stopRequested.current = false;
+      const sent = await sendMessage({ conversationId, text, attachments });
+      if ('error' in sent) return;
+      if (stopRequested.current) {
+        dispatch(replyCancelled(conversationId));
+        return;
       }
+      await startReply(dispatch, conversationId);
     },
-    [conversationId, sendMessage],
+    [conversationId, dispatch, sendMessage],
   );
 
-  /** Stops waiting for the reply; the reader's message stays. */
-  const stop = useCallback(() => inFlight.current?.abort(), []);
+  /** Stops the reply where it is; the reader's message and what's written stay. */
+  const stop = useCallback(() => {
+    stopRequested.current = true;
+    stopReply(conversationId);
+  }, [conversationId]);
 
   const rate = useCallback(
     (messageId: string, feedback: Feedback | null) =>

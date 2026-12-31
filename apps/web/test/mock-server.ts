@@ -11,7 +11,7 @@ import { memorySession, type SessionStore } from '@/mocks/session';
 export const freshMockHandlers = (session: SessionStore = memorySession()) =>
   createHandlers(createMockDatabase(), {
     apiUrl: environment.apiUrl,
-    replyDelay: 0,
+    replyTiming: { thinking: 0, perWord: 0 },
     session,
   });
 

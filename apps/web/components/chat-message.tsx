@@ -15,6 +15,11 @@ interface ChatMessageProps {
   children?: ReactNode;
   /** Files sent with it, shown above the bubble. */
   attachments?: readonly Attachment[];
+  /**
+   * The AI's reply, still being written: typing dots until the first words,
+   * then a cursor after them.
+   */
+  streaming?: boolean;
   /** Shown under the bubble, such as feedback and copy buttons. */
   actions?: ReactNode;
   /**
@@ -32,11 +37,30 @@ const AUTHOR_LABELS: Record<MessageAuthor, string> = {
   [MessageAuthor.User]: 'You said:',
 };
 
+/** Three dots that rise in turn, while the AI hasn't written anything yet. */
+function TypingDots() {
+  return (
+    <span className="flex h-5 items-center gap-1">
+      {[
+        '[animation-delay:0ms]',
+        '[animation-delay:150ms]',
+        '[animation-delay:300ms]',
+      ].map((delay) => (
+        <span
+          key={delay}
+          className={`size-1.5 animate-bounce rounded-full bg-text-muted motion-reduce:animate-none ${delay}`}
+        />
+      ))}
+    </span>
+  );
+}
+
 /** A message in the thread: AI replies on the left, the reader's on the right. */
 export function ChatMessage({
   author,
   children,
   attachments = [],
+  streaming = false,
   actions,
   actionsOnHover = false,
 }: Readonly<ChatMessageProps>) {
@@ -56,7 +80,24 @@ export function ChatMessage({
             <MessageAttachments attachments={attachments} />
           </>
         )}
-        {children ? (
+        {streaming && (
+          // Screen readers hear that a reply is coming, then the finished
+          // reply once, rather than every word as it arrives.
+          <MessageBubble data-streaming>
+            <span className="sr-only">Cove AI is writing a reply…</span>
+            <span aria-hidden>
+              {children ? (
+                <>
+                  {children}
+                  <span className="ml-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-text-muted motion-reduce:animate-none" />
+                </>
+              ) : (
+                <TypingDots />
+              )}
+            </span>
+          </MessageBubble>
+        )}
+        {!streaming && children ? (
           <MessageBubble>
             {attachments.length === 0 && (
               <span className="sr-only">{AUTHOR_LABELS[author]} </span>

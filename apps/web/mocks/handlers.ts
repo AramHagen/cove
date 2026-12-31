@@ -7,6 +7,7 @@ import {
   type Message,
   MessageAuthor,
   type RateMessageRequest,
+  ReplyEvent,
   type SendMessageRequest,
   type SignInRequest,
   type SignUpRequest,
@@ -14,6 +15,7 @@ import {
   type UpdateConversationRequest,
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
+import { formatEvent } from '@/lib/sse';
 import { ARTICLES, POPULAR, SUGGESTED } from './articles';
 import type { MockDatabase } from './data';
 import type { SessionStore } from './session';
@@ -63,8 +65,8 @@ function summarise(text: string, length = 60) {
 
 interface HandlerOptions {
   apiUrl: string;
-  /** How long the AI takes to reply. Zero in unit tests. */
-  replyDelay: number;
+  /** How the AI's reply streams: a pause before it starts, then one per word. Zero in unit tests. */
+  replyTiming: { thinking: number; perWord: number };
   /** Who is signed in. */
   session: SessionStore;
 }
@@ -88,9 +90,12 @@ const failure = (error: string, status: number) =>
  */
 export function createHandlers(
   db: MockDatabase,
-  { apiUrl, replyDelay, session }: HandlerOptions,
+  { apiUrl, replyTiming, session }: HandlerOptions,
 ) {
   let nextId = 1;
+  // Conversations started by typing rather than from a topic get the
+  // general reply, as before replies streamed.
+  const withoutTopic = new Set<string>();
   const id = (prefix: string) =>
     `${prefix}-${Date.now().toString(36)}-${nextId++}`;
 
@@ -263,6 +268,7 @@ export function createHandlers(
         updatedAt: new Date().toISOString(),
       };
       db.conversations.push(conversation);
+      if (!topic) withoutTopic.add(conversation.id);
       const message = newMessage(
         conversation.id,
         MessageAuthor.User,
@@ -270,14 +276,9 @@ export function createHandlers(
         attachments,
       );
       touch(conversation, text || attachments[0].name);
-      await delay(replyDelay);
-      const answer = newMessage(
-        conversation.id,
-        MessageAuthor.Ai,
-        reply(text, attachments, topic),
-      );
+      // The reply streams from /reply, as for any other message.
       return HttpResponse.json(
-        { conversation, messages: [message, answer] },
+        { conversation, messages: [message] },
         { status: 201 },
       );
     }),
@@ -305,15 +306,63 @@ export function createHandlers(
           attachments,
         );
         touch(conversation, text || attachments[0].name);
-        await delay(replyDelay);
-        const answer = newMessage(
-          conversation.id,
-          MessageAuthor.Ai,
-          reply(text, attachments, conversation.topic),
-        );
-        return HttpResponse.json({ message, reply: answer }, { status: 201 });
+        return HttpResponse.json({ message }, { status: 201 });
       },
     ),
+
+    // The AI's reply to the latest message, a word at a time, as Server-Sent
+    // Events. If the customer stops it, what was written so far is kept.
+    http.post(`${apiUrl}/conversations/:id/reply`, ({ params }) => {
+      const conversation = db.conversations.find(({ id }) => id === params.id);
+      if (!conversation) return failure('Conversation not found', 404);
+      const question = db.messages.findLast(
+        (m) =>
+          m.conversationId === conversation.id &&
+          m.author === MessageAuthor.User,
+      );
+      if (!question) return failure('Nothing to reply to', 400);
+
+      const words =
+        reply(
+          question.text,
+          question.attachments ?? [],
+          withoutTopic.has(conversation.id) ? undefined : conversation.topic,
+        ).match(/\S+\s*/g) ?? [];
+      const encoder = new TextEncoder();
+      let written = '';
+      let finished = false;
+      const keep = () => {
+        if (finished || !written.trim()) return undefined;
+        finished = true;
+        return newMessage(conversation.id, MessageAuthor.Ai, written.trimEnd());
+      };
+
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const send = (event: ReplyEvent, data: unknown) =>
+            controller.enqueue(encoder.encode(formatEvent(event, data)));
+          await delay(replyTiming.thinking);
+          for (const word of words) {
+            if (finished) return;
+            written += word;
+            send(ReplyEvent.Delta, { text: word });
+            await delay(replyTiming.perWord);
+          }
+          const saved = keep();
+          if (saved) send(ReplyEvent.Done, saved);
+          controller.close();
+        },
+        cancel() {
+          keep();
+        },
+      });
+      return new HttpResponse(stream, {
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+        },
+      });
+    }),
 
     http.patch(`${apiUrl}/conversations/:id`, async ({ params, request }) => {
       const conversation = db.conversations.find(({ id }) => id === params.id);

@@ -71,6 +71,51 @@ describe('ChatMessage', () => {
     );
   });
 
+  describe('while the AI is writing', () => {
+    it('shows typing dots before the first words', () => {
+      const { container } = render(
+        <ChatMessage author={MessageAuthor.Ai} streaming />,
+      );
+
+      expect(container.querySelector('.animate-bounce')).not.toBeNull();
+      expect(
+        screen.getByText('Cove AI is writing a reply…'),
+      ).toBeInTheDocument();
+    });
+
+    it('shows the words so far with a cursor, hidden from screen readers until done', () => {
+      const { container, rerender } = render(
+        <ChatMessage author={MessageAuthor.Ai} streaming>
+          Happy to
+        </ChatMessage>,
+      );
+      const bubble = container.querySelector('[data-streaming]');
+      expect(bubble).toHaveTextContent('Happy to');
+      expect(bubble?.querySelector('[aria-hidden]')).toHaveTextContent(
+        'Happy to',
+      );
+      expect(container.querySelector('.animate-pulse')).not.toBeNull();
+
+      rerender(
+        <ChatMessage author={MessageAuthor.Ai}>Happy to help.</ChatMessage>,
+      );
+
+      expect(container.querySelector('[data-streaming]')).toBeNull();
+      expect(screen.getByText('Cove AI said:')).toBeInTheDocument();
+      expect(screen.getByText(/Happy to help\./)).toBeVisible();
+    });
+
+    it('has no accessibility violations', async () => {
+      const { container } = render(
+        <ChatMessage author={MessageAuthor.Ai} streaming>
+          Happy to
+        </ChatMessage>,
+      );
+
+      expect(await findA11yViolations(container)).toEqual([]);
+    });
+  });
+
   describe('with attachments', () => {
     const attachments: Attachment[] = [
       {

@@ -8,11 +8,13 @@ import {
   Feedback,
   type Message,
   MessageAuthor,
+  ReplyEvent,
   type SendMessageResponse,
   type StartConversationResponse,
 } from '@cove/shared-types';
 import { describe, expect, it } from 'vitest';
 import { environment } from '@/lib/environment';
+import { readEvents, type ServerSentEvent } from '@/lib/sse';
 import { withNodeFiles } from '@/test/node-files';
 
 const api = (path: string, init?: RequestInit) =>
@@ -49,12 +51,12 @@ describe('mock API', () => {
     expect((await api('/conversations/nope/messages')).status).toBe(404);
   });
 
-  it('answers a new message and updates the conversation', async () => {
+  it('saves a new message and updates the conversation', async () => {
     const response = await api('/conversations/export-pdf/messages', {
       method: 'POST',
       body: JSON.stringify({ text: 'And to PDF?' }),
     });
-    const { message, reply } = (await response.json()) as SendMessageResponse;
+    const { message } = (await response.json()) as SendMessageResponse;
     const [latest] = (await (
       await api('/conversations')
     ).json()) as Conversation[];
@@ -64,8 +66,54 @@ describe('mock API', () => {
       author: MessageAuthor.User,
       text: 'And to PDF?',
     });
-    expect(reply.author).toBe(MessageAuthor.Ai);
     expect(latest).toMatchObject({ id: 'export-pdf', preview: 'And to PDF?' });
+  });
+
+  describe('streaming replies', () => {
+    /** Asks for the reply and collects its events. */
+    async function streamReply(conversationId = 'export-pdf') {
+      const response = await api(`/conversations/${conversationId}/reply`, {
+        method: 'POST',
+      });
+      const events: ServerSentEvent[] = [];
+      if (response.ok && response.body) {
+        await readEvents(response.body, (event) => events.push(event));
+      }
+      return { response, events };
+    }
+
+    it('streams the reply to the latest message a word at a time, then saves it', async () => {
+      await api('/conversations/password-reset/messages', {
+        method: 'POST',
+        body: JSON.stringify({ text: 'Still stuck' }),
+      });
+
+      const { response, events } = await streamReply('password-reset');
+      const deltas = events.filter(({ event }) => event === ReplyEvent.Delta);
+      const done = events.at(-1);
+      const written = deltas
+        .map(({ data }) => (data as { text: string }).text)
+        .join('');
+      const messages = (await (
+        await api('/conversations/password-reset/messages')
+      ).json()) as Message[];
+
+      expect(response.headers.get('content-type')).toBe('text/event-stream');
+      expect(deltas.length).toBeGreaterThan(5);
+      expect(written).toMatch(/^Happy to help with your account\./);
+      expect(done?.event).toBe(ReplyEvent.Done);
+      expect(done?.data).toMatchObject({
+        author: MessageAuthor.Ai,
+        text: written.trimEnd(),
+      });
+      expect(messages.at(-1)).toEqual(done?.data);
+    });
+
+    it('refuses an unknown conversation', async () => {
+      const { response } = await streamReply('nope');
+
+      expect(response.status).toBe(404);
+    });
   });
 
   it('escalates when the customer asks for a person', async () => {
@@ -97,10 +145,8 @@ describe('mock API', () => {
       title: 'Billing & refunds',
       status: ConversationStatus.Open,
     });
-    expect(messages.map(({ author }) => author)).toEqual([
-      MessageAuthor.User,
-      MessageAuthor.Ai,
-    ]);
+    // The reply then streams from /reply.
+    expect(messages.map(({ author }) => author)).toEqual([MessageAuthor.User]);
   });
 
   it('saves a rating on AI replies only', async () => {
@@ -225,8 +271,11 @@ describe('mock API', () => {
 
       expect(conversation.title).toBe('crash.png');
       expect(messages[0].attachments).toEqual([attachment]);
-      expect(messages[1].text).toBe(
-        "Thanks, I've got “crash.png”. What would you like me to look at?",
+      const reply = await api(`/conversations/${conversation.id}/reply`, {
+        method: 'POST',
+      });
+      expect(await reply.text()).toContain(
+        'What would you like me to look at?',
       );
     });
 

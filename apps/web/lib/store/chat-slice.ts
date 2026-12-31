@@ -1,5 +1,5 @@
 import type { Attachment } from '@cove/shared-types';
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit';
 import { UploadStatus } from '@/lib/attachments';
 import { coveApi } from './cove-api';
 
@@ -42,6 +42,11 @@ interface ChatState {
   openArticles: Record<string, string>;
   /** Files added to the composer but not sent yet, per conversation. */
   pendingAttachments: Record<string, PendingAttachment[]>;
+  /**
+   * Conversations waiting for the AI: from sending a message until its reply
+   * has finished streaming, failed or been stopped.
+   */
+  replying: Record<string, true>;
 }
 
 const initialState: ChatState = {
@@ -51,6 +56,7 @@ const initialState: ChatState = {
   mobileView: MobileView.Page,
   openArticles: {},
   pendingAttachments: {},
+  replying: {},
 };
 
 /** The same empty list each time, so selectors don't re-render for nothing. */
@@ -128,6 +134,10 @@ export const chatSlice = createSlice({
         state.pendingAttachments[key] ?? []
       ).filter((p) => p.localId !== localId);
     },
+    /** Stopped before the reply had started streaming. */
+    replyCancelled(state, action: PayloadAction<string>) {
+      delete state.replying[action.payload];
+    },
     attachmentsCleared(state, action: PayloadAction<string>) {
       delete state.pendingAttachments[action.payload];
     },
@@ -135,6 +145,23 @@ export const chatSlice = createSlice({
   // Signing out forgets drafts and open articles, so the next person on this
   // computer starts clean.
   extraReducers: (builder) => {
+    const { sendMessage, streamReply } = coveApi.endpoints;
+    builder
+      .addMatcher(sendMessage.matchPending, (state, action) => {
+        state.replying[action.meta.arg.originalArgs.conversationId] = true;
+      })
+      .addMatcher(sendMessage.matchRejected, (state, action) => {
+        delete state.replying[action.meta.arg.originalArgs.conversationId];
+      })
+      .addMatcher(streamReply.matchPending, (state, action) => {
+        state.replying[action.meta.arg.originalArgs] = true;
+      })
+      .addMatcher(
+        isAnyOf(streamReply.matchFulfilled, streamReply.matchRejected),
+        (state, action) => {
+          delete state.replying[action.meta.arg.originalArgs];
+        },
+      );
     builder.addMatcher(
       coveApi.endpoints.signOut.matchFulfilled,
       () => initialState,
@@ -147,6 +174,8 @@ export const chatSlice = createSlice({
     selectMobileView: (state) => state.mobileView,
     selectOpenArticle: (state, key: string): string | undefined =>
       state.openArticles[key],
+    selectReplying: (state, conversationId: string) =>
+      state.replying[conversationId] === true,
     selectPendingAttachments: (state, key: string) =>
       state.pendingAttachments[key] ?? NO_ATTACHMENTS,
   },
@@ -164,6 +193,7 @@ export const {
   draftCleared,
   knowledgeBaseToggled,
   mobileViewShown,
+  replyCancelled,
   sidebarToggled,
 } = chatSlice.actions;
 export const {
@@ -172,5 +202,6 @@ export const {
   selectMobileView,
   selectOpenArticle,
   selectPendingAttachments,
+  selectReplying,
   selectSidebarCollapsed,
 } = chatSlice.selectors;

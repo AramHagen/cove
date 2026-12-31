@@ -139,6 +139,7 @@ export interface StartConversationRequest {
   attachmentIds?: string[];
 }
 
+/** The new conversation and its first message; the reply then streams. */
 export interface StartConversationResponse {
   conversation: Conversation;
   messages: Message[];
@@ -152,9 +153,26 @@ export interface SendMessageRequest {
 }
 
 /** The customer's message and the AI's reply to it. */
+/** The customer's saved message; the reply then streams. */
 export interface SendMessageResponse {
   message: Message;
-  reply: Message;
+}
+
+/**
+ * POST /conversations/:id/reply streams the AI's reply to the latest message
+ * as Server-Sent Events: `delta` events with the next piece of text, then
+ * `done` with the saved reply, or `error`. If the customer stops it, the API
+ * keeps what was written so far.
+ */
+export enum ReplyEvent {
+  Delta = 'delta',
+  Done = 'done',
+  Error = 'error',
+}
+
+/** The data of a `delta` event. */
+export interface ReplyDelta {
+  text: string;
 }
 
 /** PATCH /api/conversations/:id: rename or pin a conversation. */

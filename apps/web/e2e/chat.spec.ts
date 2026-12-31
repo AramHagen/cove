@@ -314,6 +314,39 @@ test('keeps the knowledge base title in place while its articles scroll', async 
   expect(await title.boundingBox()).toEqual(before);
 });
 
+test('streams a reply word by word, and Stop keeps what was written', async ({
+  page,
+}) => {
+  await page.goto('/c/export-pdf');
+  const reply = page.getByRole('textbox', { name: 'Reply' });
+  const streaming = page.locator('[data-streaming]');
+
+  await reply.fill('And to PDF?');
+  await reply.press('Enter');
+  // Typing dots first, then the words arrive a few at a time.
+  await expect(streaming).toBeVisible();
+  await expect(streaming).toContainText('Happy to');
+  const early = (await streaming.textContent())?.length ?? 0;
+  await expect
+    .poll(async () => (await streaming.textContent())?.length ?? 0)
+    .toBeGreaterThan(early);
+  await expect(streaming).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Good reply' }).last(),
+  ).toBeVisible();
+
+  await reply.fill('One more thing');
+  await reply.press('Enter');
+  await expect(streaming).toContainText('Happy to help');
+  await page.getByRole('button', { name: 'Stop reply' }).click();
+
+  await expect(streaming).toBeHidden();
+  const stopped = page.locator('[data-slot=message-bubble]').last();
+  await expect(stopped).toContainText('Happy to help');
+  await expect(stopped).not.toContainText('locked out?');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({

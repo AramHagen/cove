@@ -14,7 +14,12 @@ import {
 
 /** The part of a Message the thread needs to show it. */
 export type ThreadMessage = Pick<Message, 'id' | 'author' | 'text'> &
-  Partial<Pick<Message, 'feedback' | 'attachments'>>;
+  Partial<Pick<Message, 'feedback' | 'attachments'>> & {
+    /** The AI's reply, still being written. */
+    streaming?: boolean;
+    /** A reply stopped part-way, not saved yet, so it can't be rated. */
+    stopped?: boolean;
+  };
 
 interface ChatThreadProps {
   messages: readonly ThreadMessage[];
@@ -47,10 +52,14 @@ export function ChatThread({
       <MessageScroller>
         <MessageScrollerViewport>
           <MessageScrollerContent>
-            {messages.map((message) => (
+            {messages.map((message, index) => (
               <MessageScrollerItem
-                key={message.id}
-                messageId={message.id}
+                // Messages are only ever added at the end, and a message keeps
+                // its place when a temporary id gives way to the saved one
+                // (a sent message, a streamed reply). Keyed by place, it stays
+                // the same row then, instead of looking like a new message.
+                key={index}
+                messageId={String(index)}
                 // A new question scrolls to the top of the screen, so the
                 // reply that follows has room to stream in below it.
                 scrollAnchor={message.author === MessageAuthor.User}
@@ -58,9 +67,12 @@ export function ChatThread({
                 <ChatMessage
                   author={message.author}
                   attachments={message.attachments}
+                  streaming={message.streaming}
                   actionsOnHover={message.id !== latestReplyId}
                   actions={
-                    message.author === MessageAuthor.Ai && (
+                    message.author === MessageAuthor.Ai &&
+                    !message.streaming &&
+                    !message.stopped && (
                       <MessageActions
                         feedback={message.feedback ?? null}
                         onFeedback={(feedback) =>
