@@ -1,7 +1,8 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { Activity } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { memorySession } from '@/mocks/session';
+import { spyOnFetch } from '@/test/fetch-spy';
 import { freshMockHandlers, mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
 import { type AuthResult, SessionStatus, useSession } from './use-session';
@@ -36,6 +37,7 @@ describe('useSession', () => {
 
   it('signs in with the right password', async () => {
     const { result } = await renderSession(false);
+    const requests = spyOnFetch();
 
     let outcome: AuthResult = { ok: false, error: '' };
     await act(async () => {
@@ -46,6 +48,9 @@ describe('useSession', () => {
     await waitFor(() =>
       expect(result.current.status).toBe(SessionStatus.SignedIn),
     );
+    // The sign-in's answer is the session; it isn't asked for again.
+    expect(requests.paths()).toEqual(['/api/auth/sign-in']);
+    vi.restoreAllMocks();
   });
 
   it('explains a rejected sign-in', async () => {

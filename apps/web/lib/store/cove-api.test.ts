@@ -1,16 +1,7 @@
-import { afterEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spyOnFetch } from '@/test/fetch-spy';
 import { coveApi } from './cove-api';
 import { makeStore } from './store';
-
-/** Each request's path and credentials mode, from fetch's arguments. */
-function requestsMade(
-  fetchSpy: MockInstance<typeof fetch>,
-): [string, RequestCredentials][] {
-  return fetchSpy.mock.calls.map(([input, init]) => {
-    const request = new Request(input, init);
-    return [new URL(request.url).pathname, request.credentials];
-  });
-}
 
 describe('coveApi', () => {
   afterEach(() => {
@@ -20,7 +11,7 @@ describe('coveApi', () => {
   // The API is on another origin: without this the browser leaves the
   // session cookie out and every request is signed out.
   it('sends the session cookie with requests and reply streams', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const requests = spyOnFetch();
     const store = makeStore();
 
     const [first] = await store
@@ -30,13 +21,13 @@ describe('coveApi', () => {
       .dispatch(coveApi.endpoints.streamReply.initiate(first?.id ?? ''))
       .unwrap();
 
-    expect(requestsMade(fetchSpy)).toEqual(
+    expect(requests.paths()).toEqual(
       expect.arrayContaining([
-        ['/api/conversations', 'include'],
-        [`/api/conversations/${first?.id}/reply`, 'include'],
+        '/api/conversations',
+        `/api/conversations/${first?.id}/reply`,
       ]),
     );
-    expect(requestsMade(fetchSpy).every(([, mode]) => mode === 'include')).toBe(
+    expect(requests.credentials().every((mode) => mode === 'include')).toBe(
       true,
     );
   });

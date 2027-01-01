@@ -41,7 +41,7 @@ export function useSession() {
     coveApi.useGetSessionQuery();
   // Held back until hydrated, so the first render matches the server's.
   const hydrated = useHydrated();
-  const user = !hydrated || isError ? undefined : currentData;
+  const user = (!hydrated || isError ? undefined : currentData) ?? undefined;
   const [signInMutation, signInState] = coveApi.useSignInMutation();
   const [signUpMutation, signUpState] = coveApi.useSignUpMutation();
   const [googleMutation, googleState] = coveApi.useSignInWithGoogleMutation();
@@ -51,6 +51,7 @@ export function useSession() {
   // pages don't send the reader back to sign in while it's checked.
   let status = SessionStatus.SignedOut;
   if (user) status = SessionStatus.SignedIn;
+  else if (currentData === null && hydrated) status = SessionStatus.SignedOut;
   else if (!hydrated || isLoading || isFetching) status = SessionStatus.Loading;
 
   const signIn = useCallback(
