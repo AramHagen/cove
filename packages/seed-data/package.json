@@ -1,0 +1,12 @@
+{
+  "name": "@cove/seed-data",
+  "version": "1.0.0",
+  "description": "Sample conversations and help articles for the mock API and the database seed",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "private": true,
+  "dependencies": {
+    "@cove/shared-types": "workspace:*"
+  }
+}

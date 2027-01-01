@@ -4,7 +4,7 @@ import {
   ConversationTopic,
 } from '@cove/shared-types';
 
-/** Help-centre articles for the mock API; the first four are from Figma. */
+/** Help-centre articles; the first four are from Figma. */
 export const ARTICLES: Article[] = [
   {
     id: 'charged-twice',

@@ -1,9 +1,59 @@
-import express from 'express';
+import cors from 'cors';
+import express, {
+  type ErrorRequestHandler,
+  type RequestHandler,
+} from 'express';
+import { config } from './config.js';
+import { currentCustomer } from './customer.js';
+import { HttpError } from './http-error.js';
+import { articles } from './routes/articles.js';
+import { conversations } from './routes/conversations.js';
+import { messages } from './routes/messages.js';
 
-export const app = express();
+const notFoundRoute: RequestHandler = (_req, res) => {
+  res.status(404).json({ error: 'Not found' });
+};
 
-app.disable('x-powered-by');
+/** Every error becomes JSON: { error } with a status, never a stack trace. */
+const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error instanceof HttpError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  // express.json() couldn't read the body.
+  if ((error as { type?: string }).type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'The request body is not valid JSON' });
+    return;
+  }
+  if ((error as { type?: string }).type === 'entity.too.large') {
+    res.status(413).json({ error: 'The request is too large' });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ error: 'Something went wrong' });
+};
 
-app.get('/', (_req, res) => {
-  res.json({ status: 'ok', service: 'cove-api' });
-});
+/** The API, without a database connection or a port: those are index.ts's. */
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(cors({ origin: config.webOrigins }));
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/', (_req, res) => {
+    res.json({ status: 'ok', service: 'cove-api' });
+  });
+
+  const api = express.Router();
+  api.use(currentCustomer);
+  api.use('/conversations', conversations);
+  api.use('/messages', messages);
+  api.use('/articles', articles);
+  app.use('/api', api);
+
+  app.use(notFoundRoute);
+  app.use(errorHandler);
+  return app;
+}
+
+export const app = createApp();

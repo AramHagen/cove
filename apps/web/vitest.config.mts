@@ -17,6 +17,7 @@ export default defineConfig({
         '{app,components,hooks,lib,mocks,store}/**/*.{ts,tsx}',
         // The shared enums run in the web app, so their coverage counts here.
         '../../packages/shared-types/src/**/*.ts',
+        '../../packages/seed-data/src/**/*.ts',
       ],
       allowExternal: true,
       exclude: ['**/*.test.{ts,tsx}'],
