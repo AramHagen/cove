@@ -3,6 +3,11 @@ import express, {
   type ErrorRequestHandler,
   type RequestHandler,
 } from 'express';
+import {
+  type AuthLimits,
+  authLimiters,
+  DEFAULT_AUTH_LIMITS,
+} from './auth/limits.js';
 import { config } from './config.js';
 import { requireCustomer } from './customer.js';
 import { HttpError } from './http-error.js';
@@ -35,8 +40,9 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 };
 
 /** The API, without a database connection or a port: those are index.ts's. */
-export function createApp() {
+export function createApp(authLimits: AuthLimits = DEFAULT_AUTH_LIMITS) {
   const app = express();
+  const limiters = authLimiters(authLimits);
   app.disable('x-powered-by');
   // credentials: the web app sends the session cookie with its requests.
   app.use(cors({ origin: config.webOrigins, credentials: true }));
@@ -47,6 +53,8 @@ export function createApp() {
   });
 
   const api = express.Router();
+  api.post('/auth/sign-in', limiters.signIn);
+  api.post('/auth/sign-up', limiters.signUp);
   api.use('/auth', auth);
   // Help articles are public; conversations and messages need a customer.
   api.use('/articles', articles);
