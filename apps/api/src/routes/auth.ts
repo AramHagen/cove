@@ -1,12 +1,17 @@
 import type { User } from '@cove/shared-types';
 import { Router } from 'express';
 import {
+  type GoogleProfile,
+  googleConfigured,
+  profileFromCode,
+} from '../auth/google.js';
+import {
   hashPassword,
   UNUSED_HASH,
   verifyPassword,
 } from '../auth/passwords.js';
 import { endSession, signedInUser, startSession } from '../auth/sessions.js';
-import { HttpError } from '../http-error.js';
+import { badRequest, HttpError } from '../http-error.js';
 import { UserModel } from '../models/user.js';
 import {
   bodyOf,
@@ -71,8 +76,57 @@ auth.post('/sign-up', async (req, res) => {
   res.status(201).json(toUser(user));
 });
 
-auth.post('/google', () => {
-  throw new HttpError(501, 'Google sign-in isn’t available yet');
+/** Longest code accepted from Google's popup; real ones are far shorter. */
+const MAX_GOOGLE_CODE_LENGTH = 2048;
+
+/**
+ * The account for a Google profile: the one that signed in with it before,
+ * else the one with its (verified) email, now linked to it, else a new one.
+ */
+async function accountFor({ googleId, email, name }: GoogleProfile) {
+  const known = await UserModel.findOne({ googleId }).lean();
+  if (known) return known;
+  const linked = await UserModel.findOneAndUpdate(
+    { email },
+    { $set: { googleId } },
+    { returnDocument: 'after' },
+  ).lean();
+  if (linked) return linked;
+  const created = await UserModel.create({
+    googleId,
+    email,
+    name: name.slice(0, 80),
+  });
+  return created.toObject();
+}
+
+auth.post('/google', async (req, res) => {
+  if (!googleConfigured()) {
+    throw new HttpError(501, 'Google sign-in isn’t available yet');
+  }
+  // Google asks for this header with popup codes: other sites can't add it
+  // to a request here without the API's CORS permission.
+  if (req.get('X-Requested-With') !== 'XMLHttpRequest') {
+    throw badRequest('Sign in with Google from the Cove app');
+  }
+  const { code } = bodyOf(req.body);
+  if (
+    typeof code !== 'string' ||
+    !code ||
+    code.length > MAX_GOOGLE_CODE_LENGTH
+  ) {
+    throw badRequest('A Google sign-in code is required');
+  }
+  const profile = await profileFromCode(code);
+  if (!profile) {
+    throw new HttpError(
+      401,
+      'Google couldn’t confirm who you are. Please try again.',
+    );
+  }
+  const user = await accountFor(profile);
+  await startSession(res, user._id);
+  res.json(toUser(user));
 });
 
 auth.post('/sign-out', async (req, res) => {

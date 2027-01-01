@@ -54,6 +54,7 @@ export function createApp(authLimits: AuthLimits = DEFAULT_AUTH_LIMITS) {
 
   const api = express.Router();
   api.post('/auth/sign-in', limiters.signIn);
+  api.post('/auth/google', limiters.signIn);
   api.post('/auth/sign-up', limiters.signUp);
   api.use('/auth', auth);
   // Help articles are public; conversations and messages need a customer.
