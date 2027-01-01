@@ -5,12 +5,14 @@ import {
   type Message,
   MessageAuthor,
 } from '@cove/shared-types';
-import request from 'supertest';
-import { describe, expect, it } from 'vitest';
-import { app } from '../app.js';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ConversationModel } from '../models/conversation.js';
+import { type SignedInClient, signedIn } from '../../test/signed-in.js';
 
-const api = request(app);
+let api: SignedInClient;
+beforeEach(async () => {
+  api = await signedIn();
+});
 
 async function conversationsList() {
   return (await api.get('/api/conversations')).body as Conversation[];

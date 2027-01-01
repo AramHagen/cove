@@ -1,14 +1,36 @@
-import { ARTICLES, SEED_CONVERSATIONS, seedMessages } from '@cove/seed-data';
+import {
+  ARTICLES,
+  DEMO_ACCOUNT,
+  SEED_CONVERSATIONS,
+  seedMessages,
+} from '@cove/seed-data';
+import { hashPassword } from './auth/passwords.js';
 import { ArticleModel } from './models/article.js';
 import { ConversationModel } from './models/conversation.js';
 import { MessageModel } from './models/message.js';
+import { UserModel } from './models/user.js';
 
 /**
- * Puts the seed data in the database: the help articles, and the sample
- * conversations for a customer, replacing that customer's conversations.
- * Other customers' data is left alone.
+ * The demo account, created if it's missing. Its password is set back to the
+ * demo one, so the demo can always be signed in to.
  */
-export async function seedDatabase(customerId: string) {
+async function demoCustomerId(): Promise<string> {
+  const { name, email, password } = DEMO_ACCOUNT;
+  const user = await UserModel.findOneAndUpdate(
+    { email },
+    { name, email, passwordHash: await hashPassword(password) },
+    { upsert: true, returnDocument: 'after' },
+  );
+  return user._id.toString();
+}
+
+/**
+ * Puts the seed data in the database: the help articles, the demo account,
+ * and its sample conversations, replacing the ones it had. Other customers'
+ * data is left alone. Returns the demo customer's id.
+ */
+export async function seedDatabase(): Promise<string> {
+  const customerId = await demoCustomerId();
   await ArticleModel.bulkWrite(
     ARTICLES.map(({ id, ...article }) => ({
       replaceOne: {
@@ -47,4 +69,5 @@ export async function seedDatabase(customerId: string) {
       }),
     ),
   );
+  return customerId;
 }

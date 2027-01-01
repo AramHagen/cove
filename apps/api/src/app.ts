@@ -3,10 +3,16 @@ import express, {
   type ErrorRequestHandler,
   type RequestHandler,
 } from 'express';
+import {
+  type AuthLimits,
+  authLimiters,
+  DEFAULT_AUTH_LIMITS,
+} from './auth/limits.js';
 import { config } from './config.js';
-import { currentCustomer } from './customer.js';
+import { requireCustomer } from './customer.js';
 import { HttpError } from './http-error.js';
 import { articles } from './routes/articles.js';
+import { auth } from './routes/auth.js';
 import { conversations } from './routes/conversations.js';
 import { messages } from './routes/messages.js';
 
@@ -34,10 +40,12 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 };
 
 /** The API, without a database connection or a port: those are index.ts's. */
-export function createApp() {
+export function createApp(authLimits: AuthLimits = DEFAULT_AUTH_LIMITS) {
   const app = express();
+  const limiters = authLimiters(authLimits);
   app.disable('x-powered-by');
-  app.use(cors({ origin: config.webOrigins }));
+  // credentials: the web app sends the session cookie with its requests.
+  app.use(cors({ origin: config.webOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/', (_req, res) => {
@@ -45,10 +53,14 @@ export function createApp() {
   });
 
   const api = express.Router();
-  api.use(currentCustomer);
-  api.use('/conversations', conversations);
-  api.use('/messages', messages);
+  api.post('/auth/sign-in', limiters.signIn);
+  api.post('/auth/google', limiters.signIn);
+  api.post('/auth/sign-up', limiters.signUp);
+  api.use('/auth', auth);
+  // Help articles are public; conversations and messages need a customer.
   api.use('/articles', articles);
+  api.use('/conversations', requireCustomer, conversations);
+  api.use('/messages', requireCustomer, messages);
   app.use('/api', api);
 
   app.use(notFoundRoute);

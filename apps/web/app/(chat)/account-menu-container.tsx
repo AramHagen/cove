@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { AccountMenu } from '@/components/account-menu';
 import { useSession } from '@/hooks/use-session';
 import { THEME_MODES, useTheme } from '@/hooks/use-theme';
@@ -10,7 +9,6 @@ import { ACCENTS } from '@/lib/accent';
 export function AccountMenuContainer({
   placement,
 }: Readonly<{ placement: 'sidebar' | 'header' }>) {
-  const router = useRouter();
   const { user, signOut } = useSession();
   const { mode, setMode, accent, setAccent } = useTheme();
 
@@ -28,10 +26,8 @@ export function AccountMenuContainer({
         accent,
         onAccentChange: setAccent,
       }}
-      onSignOut={async () => {
-        await signOut();
-        router.replace('/sign-in');
-      }}
+      // RequireSession sends them to sign in once the session is gone.
+      onSignOut={signOut}
     />
   );
 }

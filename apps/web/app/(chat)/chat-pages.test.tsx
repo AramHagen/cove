@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '@/lib/environment';
+import { spyOnFetch } from '@/test/fetch-spy';
 import { memorySession } from '@/mocks/session';
 import { freshMockHandlers, mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
@@ -163,6 +164,27 @@ describe('signed out', () => {
     await waitFor(() =>
       expect(navigation.replace).toHaveBeenCalledWith('/sign-in'),
     );
+  });
+
+  it('signs out without asking the API for anything else', async () => {
+    renderWithStore(
+      <ChatLayout params={Promise.resolve({})}>
+        <p>Page content</p>
+      </ChatLayout>,
+    );
+    await screen.findByRole('link', { name: /^Duplicate charge/ });
+    const requests = spyOnFetch();
+
+    await userEvent.click(screen.getByRole('button', { name: /Aram Hagen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    await waitFor(() =>
+      expect(navigation.replace).toHaveBeenCalledExactlyOnceWith('/sign-in'),
+    );
+    // The page is gone, and nothing it showed was loaded again.
+    expect(screen.queryByText('Page content')).toBeNull();
+    expect(requests.paths()).toEqual(['/api/auth/sign-out']);
+    vi.restoreAllMocks();
   });
 });
 

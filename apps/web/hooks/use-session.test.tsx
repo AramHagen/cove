@@ -1,10 +1,20 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { Activity } from 'react';
-import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+import { environment } from '@/lib/environment';
+import { codeFromGoogle, GOOGLE_CANCELLED } from '@/lib/google-sign-in';
 import { memorySession } from '@/mocks/session';
+import { spyOnFetch } from '@/test/fetch-spy';
 import { freshMockHandlers, mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
 import { type AuthResult, SessionStatus, useSession } from './use-session';
+
+// Google's popup is stood in for; lib/google-sign-in's own tests cover it.
+vi.mock('@/lib/google-sign-in', async (original) => ({
+  ...(await original<typeof import('@/lib/google-sign-in')>()),
+  codeFromGoogle: vi.fn(),
+}));
 
 async function renderSession(signedIn = true) {
   if (!signedIn)
@@ -36,6 +46,7 @@ describe('useSession', () => {
 
   it('signs in with the right password', async () => {
     const { result } = await renderSession(false);
+    const requests = spyOnFetch();
 
     let outcome: AuthResult = { ok: false, error: '' };
     await act(async () => {
@@ -46,6 +57,9 @@ describe('useSession', () => {
     await waitFor(() =>
       expect(result.current.status).toBe(SessionStatus.SignedIn),
     );
+    // The sign-in's answer is the session; it isn't asked for again.
+    expect(requests.paths()).toEqual(['/api/auth/sign-in']);
+    vi.restoreAllMocks();
   });
 
   it('explains a rejected sign-in', async () => {
@@ -152,8 +166,29 @@ describe('useSession', () => {
 
   it('signs in with Google, then out again', async () => {
     const { result } = await renderSession(false);
+    vi.mocked(codeFromGoogle).mockResolvedValue({ code: 'a-code' });
+    let sent: { body: unknown; header: string | null } | undefined;
+    mockServer.use(
+      http.post(`${environment.apiUrl}/auth/google`, async ({ request }) => {
+        sent = {
+          body: await request.json(),
+          header: request.headers.get('X-Requested-With'),
+        };
+        return HttpResponse.json({
+          id: 'sam',
+          name: 'Sam Lee',
+          email: 'sam@example.com',
+        });
+      }),
+    );
 
     await act(() => result.current.signInWithGoogle());
+    // The popup's code goes to the API, with the header it asks for.
+    expect(sent).toEqual({
+      body: { code: 'a-code' },
+      header: 'XMLHttpRequest',
+    });
+    expect(result.current.user?.name).toBe('Sam Lee');
     await waitFor(() =>
       expect(result.current.status).toBe(SessionStatus.SignedIn),
     );
@@ -162,5 +197,21 @@ describe('useSession', () => {
     await waitFor(() =>
       expect(result.current.status).toBe(SessionStatus.SignedOut),
     );
+  });
+
+  it('stays signed out when the Google popup is closed', async () => {
+    const { result } = await renderSession(false);
+    vi.mocked(codeFromGoogle).mockResolvedValue({ error: GOOGLE_CANCELLED });
+    const requests = spyOnFetch();
+
+    let outcome: AuthResult = { ok: true };
+    await act(async () => {
+      outcome = await result.current.signInWithGoogle();
+    });
+
+    expect(outcome).toEqual({ ok: false, error: GOOGLE_CANCELLED });
+    expect(requests.paths()).toEqual([]);
+    expect(result.current.status).toBe(SessionStatus.SignedOut);
+    vi.restoreAllMocks();
   });
 });

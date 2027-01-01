@@ -27,7 +27,12 @@ import { environment } from '@/lib/environment';
 import { whenMockApiReady } from '@/lib/mock-api';
 import { readEvents } from '@/lib/sse';
 
-const fetchFromApi = fetchBaseQuery({ baseUrl: environment.apiUrl });
+// The API is on another origin, so the browser only sends the session cookie
+// when asked to. (Like withCredentials: true on Angular's HttpClient.)
+const fetchFromApi = fetchBaseQuery({
+  baseUrl: environment.apiUrl,
+  credentials: 'include',
+});
 
 /** Waits for the mock API when mock data is on, so no request slips past it. */
 const baseQuery: BaseQueryFn<
@@ -56,18 +61,30 @@ export const coveApi = createApi({
   baseQuery,
   tagTypes: ['Conversation', 'Messages', 'Articles', 'Session'],
   endpoints: (build) => {
-    /** Signs someone in or up; on success the session is loaded again. */
+    /**
+     * Signs someone in or up. The answer is the user, so it becomes the
+     * session directly, without asking the API again.
+     */
     const sessionMutation = <Request>(query: (request: Request) => FetchArgs) =>
       build.mutation<User, Request>({
         query,
-        // The session is fetched again, now with someone signed in.
-        invalidatesTags: (_result, error) => (error ? [] : ['Session']),
+        async onQueryStarted(_request, { dispatch, queryFulfilled }) {
+          // A refused sign-in has no user to remember; the caller gets its
+          // error from the mutation itself.
+          const signedIn = await queryFulfilled.catch(() => null);
+          if (signedIn) dispatch(rememberSession(signedIn.data));
+        },
       });
 
     return {
-      /** Who is signed in; fails with 401 when no one is. */
-      getSession: build.query<User, void>({
-        query: () => 'auth/session',
+      /** Who is signed in, or null when no one is (the API answers 401). */
+      getSession: build.query<User | null, void>({
+        async queryFn(_arg, _api, _extraOptions, fetchWithBaseQuery) {
+          const result = await fetchWithBaseQuery('auth/session');
+          if (result.error?.status === 401) return { data: null };
+          if (result.error) return { error: result.error };
+          return { data: result.data as User };
+        },
         providesTags: ['Session'],
       }),
 
@@ -83,17 +100,30 @@ export const coveApi = createApi({
         body,
       })),
 
-      signInWithGoogle: sessionMutation<void>(() => ({
+      /** Sends the code from Google's popup, for the API to check. */
+      signInWithGoogle: sessionMutation<{ code?: string }>((body) => ({
         url: 'auth/google',
         method: 'POST',
+        body,
+        // The API only takes Google codes from requests with this header,
+        // which other sites can't add.
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
       })),
 
       signOut: build.mutation<void, void>({
         query: () => ({ url: 'auth/sign-out', method: 'POST' }),
-        // Forget everything from the account, the session included.
+        // Forget everything from the account, and remember that no one is
+        // signed in: the pages see it at once, without asking the API, and
+        // nothing from the account is loaded again.
         async onQueryStarted(_request, { dispatch, queryFulfilled }) {
-          await queryFulfilled;
+          // If it failed, they're still signed in; the caller gets the error.
+          const signedOut = await queryFulfilled.then(
+            () => true,
+            () => false,
+          );
+          if (!signedOut) return;
           dispatch(coveApi.util.resetApiState());
+          dispatch(rememberSession(null));
         },
       }),
 
@@ -244,6 +274,7 @@ export const coveApi = createApi({
               {
                 method: 'POST',
                 headers: { Accept: 'text/event-stream' },
+                credentials: 'include',
                 signal,
               },
             );
@@ -379,3 +410,10 @@ export const coveApi = createApi({
     };
   },
 });
+
+/** Puts who is signed in (or null) in the cache, as if the API had said so. */
+function rememberSession(user: User | null) {
+  return coveApi.util.upsertQueryEntries([
+    { endpointName: 'getSession', arg: undefined, value: user },
+  ]);
+}

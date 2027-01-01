@@ -9,4 +9,9 @@ export const environment = {
   useMockData: process.env.NEXT_PUBLIC_USE_MOCK_DATA === 'true',
   /** Where apps/api serves its endpoints. */
   apiUrl: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api',
+  /**
+   * Google sign-in's OAuth client id (public; its secret is only apps/api's).
+   * Without it, the Google button says it isn't available yet.
+   */
+  googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '',
 } as const;

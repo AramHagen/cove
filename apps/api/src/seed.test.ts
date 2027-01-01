@@ -1,7 +1,6 @@
 import { ConversationTopic } from '@cove/shared-types';
 import { ARTICLES, SEED_CONVERSATIONS, seedMessages } from '@cove/seed-data';
 import { describe, expect, it } from 'vitest';
-import { DEMO_CUSTOMER_ID } from './customer.js';
 import { ArticleModel } from './models/article.js';
 import { ConversationModel } from './models/conversation.js';
 import { MessageModel } from './models/message.js';
@@ -9,7 +8,7 @@ import { seedDatabase } from './seed.js';
 
 describe('seedDatabase', () => {
   it('can run again without duplicating anything', async () => {
-    await seedDatabase(DEMO_CUSTOMER_ID);
+    await seedDatabase();
 
     expect(await ConversationModel.countDocuments()).toBe(
       SEED_CONVERSATIONS.length,
@@ -25,7 +24,7 @@ describe('seedDatabase', () => {
       topic: ConversationTopic.Billing,
     });
 
-    await seedDatabase(DEMO_CUSTOMER_ID);
+    await seedDatabase();
 
     expect(
       await ConversationModel.countDocuments({ customerId: 'someone-else' }),

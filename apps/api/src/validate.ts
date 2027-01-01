@@ -70,3 +70,41 @@ export function bodyOf(body: unknown): Record<string, unknown> {
     ? (body as Record<string, unknown>)
     : {};
 }
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Shortest password a new account may have. */
+export const MIN_PASSWORD_LENGTH = 8;
+/** Longest password: hashing a huge one would tie up the server. */
+export const MAX_PASSWORD_LENGTH = 200;
+const MAX_NAME_LENGTH = 80;
+const MAX_EMAIL_LENGTH = 254;
+
+/** An email address, trimmed and lowercase. */
+export function email(value: unknown): string {
+  const address = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (address.length > MAX_EMAIL_LENGTH || !EMAIL.test(address)) {
+    throw badRequest('Enter a valid email address');
+  }
+  return address;
+}
+
+/** A new account's password: long enough, and not too long. */
+export function newPassword(value: unknown): string {
+  if (typeof value !== 'string' || value.length < MIN_PASSWORD_LENGTH) {
+    throw badRequest(`Use at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
+  if (value.length > MAX_PASSWORD_LENGTH) {
+    throw badRequest(`Use at most ${MAX_PASSWORD_LENGTH} characters`);
+  }
+  return value;
+}
+
+/** A person's name: trimmed and required. */
+export function personName(value: unknown): string {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name) throw badRequest('Enter your name');
+  if (name.length > MAX_NAME_LENGTH) {
+    throw badRequest(`Use at most ${MAX_NAME_LENGTH} characters`);
+  }
+  return name;
+}
