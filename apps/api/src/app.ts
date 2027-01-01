@@ -3,6 +3,7 @@ import express, {
   type ErrorRequestHandler,
   type RequestHandler,
 } from 'express';
+import { DEFAULT_REPLY_LIMIT, replyLimiter } from './ai/limits.js';
 import {
   type AuthLimits,
   authLimiters,
@@ -46,7 +47,10 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 };
 
 /** The API, without a database connection or a port: those are index.ts's. */
-export function createApp(authLimits: AuthLimits = DEFAULT_AUTH_LIMITS) {
+export function createApp(
+  authLimits: AuthLimits = DEFAULT_AUTH_LIMITS,
+  replyLimit = DEFAULT_REPLY_LIMIT,
+) {
   const app = express();
   const limiters = authLimiters(authLimits);
   app.disable('x-powered-by');
@@ -65,7 +69,9 @@ export function createApp(authLimits: AuthLimits = DEFAULT_AUTH_LIMITS) {
   api.use('/auth', auth);
   // Help articles are public; conversations and messages need a customer.
   api.use('/articles', articles);
-  api.use('/conversations', requireCustomer, conversations);
+  const replies = express.Router();
+  replies.post('/:id/reply', replyLimiter(replyLimit));
+  api.use('/conversations', requireCustomer, replies, conversations);
   api.use('/messages', requireCustomer, messages);
   app.use('/api', api);
 
