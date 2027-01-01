@@ -22,6 +22,12 @@ const notFoundRoute: RequestHandler = (_req, res) => {
 
 /** Every error becomes JSON: { error } with a status, never a stack trace. */
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  // A stream already under way, like an AI reply, can only be ended.
+  if (res.headersSent) {
+    console.error(error);
+    res.end();
+    return;
+  }
   if (error instanceof HttpError) {
     res.status(error.status).json({ error: error.message });
     return;
