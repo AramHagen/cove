@@ -4,6 +4,7 @@ import express, {
   type RequestHandler,
 } from 'express';
 import { DEFAULT_REPLY_LIMIT, replyLimiter } from './ai/limits.js';
+import { DEFAULT_UPLOAD_LIMIT, uploadLimiter } from './attachments/limits.js';
 import {
   type AuthLimits,
   authLimiters,
@@ -13,6 +14,7 @@ import { config } from './config.js';
 import { requireCustomer } from './customer.js';
 import { HttpError } from './http-error.js';
 import { articles } from './routes/articles.js';
+import { attachments } from './routes/attachments.js';
 import { auth } from './routes/auth.js';
 import { conversations } from './routes/conversations.js';
 import { messages } from './routes/messages.js';
@@ -50,6 +52,7 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 export function createApp(
   authLimits: AuthLimits = DEFAULT_AUTH_LIMITS,
   replyLimit = DEFAULT_REPLY_LIMIT,
+  uploadLimit = DEFAULT_UPLOAD_LIMIT,
 ) {
   const app = express();
   const limiters = authLimiters(authLimits);
@@ -67,12 +70,16 @@ export function createApp(
   api.post('/auth/google', limiters.signIn);
   api.post('/auth/sign-up', limiters.signUp);
   api.use('/auth', auth);
-  // Help articles are public; conversations and messages need a customer.
+  // Help articles are public; conversations, messages and files need a
+  // customer.
   api.use('/articles', articles);
   const replies = express.Router();
   replies.post('/:id/reply', replyLimiter(replyLimit));
   api.use('/conversations', requireCustomer, replies, conversations);
   api.use('/messages', requireCustomer, messages);
+  const uploads = express.Router();
+  uploads.post('/', uploadLimiter(uploadLimit));
+  api.use('/attachments', requireCustomer, uploads, attachments);
   app.use('/api', api);
 
   app.use(notFoundRoute);

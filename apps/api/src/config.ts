@@ -1,6 +1,10 @@
 /** Settings from the environment (apps/api/.env in development). */
+const port = Number(process.env.PORT ?? 4000);
+
 export const config = {
-  port: Number(process.env.PORT ?? 4000),
+  port,
+  /** Where browsers reach this API; links to attachments start with it. */
+  publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}`,
   /** The database, e.g. a MongoDB Atlas connection string. */
   mongodbUri: process.env.MONGODB_URI ?? '',
   /** Google sign-in's OAuth client, from Google Cloud Console. */
