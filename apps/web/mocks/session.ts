@@ -1,4 +1,5 @@
 import type { User } from '@cove/shared-types';
+import { DEMO_ACCOUNT } from '@cove/seed-data';
 
 /** Remembers who is signed in to the mock API. */
 export interface SessionStore {
@@ -10,9 +11,7 @@ export interface SessionStore {
 /** The demo customer from the Figma screens. */
 export const DEMO_USER: User & { password: string } = {
   id: 'aram',
-  name: 'Aram Hagen',
-  email: 'aram@cove.app',
-  password: 'cove-demo',
+  ...DEMO_ACCOUNT,
 };
 
 /** In memory, signed in as the demo user: for unit tests. */
