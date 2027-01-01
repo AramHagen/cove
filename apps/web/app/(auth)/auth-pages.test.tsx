@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Activity } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { memorySession } from '@/mocks/session';
 import { freshMockHandlers, mockServer } from '@/test/mock-server';
@@ -62,6 +63,33 @@ describe('sign in', () => {
     );
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+  });
+
+  // Next.js hides pages you leave and shows them again as they were; signing
+  // out returns to this page, which must not show the last attempt.
+  it('starts fresh each time it is shown again', async () => {
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <AuthPagesLayout params={Promise.resolve({})}>
+          <SignInPage />
+        </AuthPagesLayout>
+      </Activity>
+    );
+    mockServer.resetHandlers(...freshMockHandlers(memorySession(null)));
+    const { rerender } = render(page('visible'), { wrapper: StoreWrapper });
+    await userEvent.type(
+      screen.getByLabelText('Email address'),
+      'aram@cove.app',
+    );
+    await userEvent.type(screen.getByLabelText('Password'), 'not-it{Enter}');
+    await screen.findByRole('alert');
+
+    rerender(page('hidden'));
+    rerender(page('visible'));
+
+    expect(screen.getByLabelText('Email address')).toHaveValue('');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('skips the page for someone already signed in', async () => {
