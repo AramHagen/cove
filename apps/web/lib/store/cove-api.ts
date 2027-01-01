@@ -100,9 +100,14 @@ export const coveApi = createApi({
         body,
       })),
 
-      signInWithGoogle: sessionMutation<void>(() => ({
+      /** Sends the code from Google's popup, for the API to check. */
+      signInWithGoogle: sessionMutation<{ code?: string }>((body) => ({
         url: 'auth/google',
         method: 'POST',
+        body,
+        // The API only takes Google codes from requests with this header,
+        // which other sites can't add.
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
       })),
 
       signOut: build.mutation<void, void>({

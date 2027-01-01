@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Activity } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { codeFromGoogle } from '@/lib/google-sign-in';
 import { memorySession } from '@/mocks/session';
 import { freshMockHandlers, mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
@@ -13,6 +14,13 @@ const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 afterEach(() => router.replace.mockReset());
+
+// Google's popup is stood in for: it hands back a code at once.
+vi.mock('@/lib/google-sign-in', async (original) => ({
+  ...(await original<typeof import('@/lib/google-sign-in')>()),
+  codeFromGoogle: vi.fn(),
+  preloadGoogle: vi.fn(),
+}));
 
 /** Renders a sign-in page as the app does, signed out unless asked. */
 function renderPage(page: React.ReactNode, signedIn = false) {
@@ -56,6 +64,7 @@ describe('sign in', () => {
   });
 
   it('signs in with Google', async () => {
+    vi.mocked(codeFromGoogle).mockResolvedValue({ code: 'a-code' });
     renderPage(<SignInPage />);
 
     await userEvent.click(

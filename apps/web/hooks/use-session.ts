@@ -5,6 +5,8 @@ import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import type { SerializedError } from '@reduxjs/toolkit';
 import { useCallback } from 'react';
 import { useHydrated } from '@/hooks/use-hydrated';
+import { environment } from '@/lib/environment';
+import { codeFromGoogle } from '@/lib/google-sign-in';
 import { coveApi } from '@/lib/store/cove-api';
 
 export enum SessionStatus {
@@ -64,10 +66,14 @@ export function useSession() {
       toResult(await signUpMutation({ name, email, password })),
     [signUpMutation],
   );
-  const signInWithGoogle = useCallback(
-    async () => toResult(await googleMutation()),
-    [googleMutation],
-  );
+  // Called straight from the click, so Google's popup is allowed to open.
+  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    // The mock API signs in the demo user without Google.
+    if (environment.useMockData) return toResult(await googleMutation({}));
+    const google = await codeFromGoogle();
+    if ('error' in google) return { ok: false, error: google.error };
+    return toResult(await googleMutation({ code: google.code }));
+  }, [googleMutation]);
   const signOut = useCallback(
     async () => toResult(await signOutMutation()),
     [signOutMutation],
