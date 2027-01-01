@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, inject } from 'vitest';
-import { DEMO_CUSTOMER_ID } from '../src/customer.js';
 import { connect, disconnect } from '../src/db.js';
 import { seedDatabase } from '../src/seed.js';
 
@@ -13,7 +12,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await mongoose.connection.dropDatabase();
-  await seedDatabase(DEMO_CUSTOMER_ID);
+  await seedDatabase();
 });
 
 afterAll(async () => {

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
+import { signedIn } from '../test/signed-in.js';
 import { app } from './app.js';
 import { ConversationModel } from './models/conversation.js';
 
@@ -62,7 +63,8 @@ describe('the API', () => {
       throw new Error('database exploded');
     });
 
-    const response = await api.get('/api/conversations');
+    const client = await signedIn();
+    const response = await client.get('/api/conversations');
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ error: 'Something went wrong' });
