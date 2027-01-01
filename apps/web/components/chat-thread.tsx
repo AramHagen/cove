@@ -28,6 +28,10 @@ interface ChatThreadProps {
   onCopy: (messageId: string) => Promise<void>;
   /** True from sending a question until the reply has finished streaming. */
   replyInProgress?: boolean;
+  /** Why the latest reply failed, shown where it would have been. */
+  replyError?: string;
+  /** Asks for the failed reply again. */
+  onRetryReply?: () => void;
 }
 
 /**
@@ -35,13 +39,15 @@ interface ChatThreadProps {
  * message while a reply streams in. If the reader has scrolled up to read, it
  * leaves them there and shows a button to jump down, with a spinner until the
  * reply is done. Only the latest AI reply always shows its actions; older ones
- * show them on hover.
+ * show them on hover. A reply that failed says so, with a way to try again.
  */
 export function ChatThread({
   messages,
   onFeedback,
   onCopy,
   replyInProgress = false,
+  replyError,
+  onRetryReply,
 }: Readonly<ChatThreadProps>) {
   const latestReplyId = messages.findLast(
     (message) => message.author === MessageAuthor.Ai,
@@ -87,6 +93,24 @@ export function ChatThread({
                 </ChatMessage>
               </MessageScrollerItem>
             ))}
+            {replyError && (
+              <MessageScrollerItem messageId="reply-error">
+                {/* Lined up with the AI's replies, past its avatar. */}
+                <p
+                  role="alert"
+                  className="pl-9.5 text-body-xsmall text-text-muted"
+                >
+                  {replyError}{' '}
+                  <button
+                    type="button"
+                    onClick={onRetryReply}
+                    className="rounded-md text-accent-strong underline outline-none focus-visible:shadow-focus"
+                  >
+                    Try again
+                  </button>
+                </p>
+              </MessageScrollerItem>
+            )}
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton busy={replyInProgress} />

@@ -135,6 +135,32 @@ describe('ChatThread', () => {
     );
   });
 
+  it('says where the reply would be when it failed, and tries again', async () => {
+    const onRetryReply = vi.fn();
+    const { container } = render(
+      <ChatThread
+        messages={messages}
+        onFeedback={vi.fn()}
+        onCopy={vi.fn()}
+        replyError="Cove couldn’t reply just now."
+        onRetryReply={onRetryReply}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Cove couldn’t reply just now. Try again',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetryReply).toHaveBeenCalledOnce();
+    expect(await findA11yViolations(container)).toEqual([]);
+  });
+
+  it('shows no error while replies work', () => {
+    renderThread();
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('has no accessibility violations', async () => {
     const { container } = renderThread();
 

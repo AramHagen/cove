@@ -8,6 +8,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { environment } from '@/lib/environment';
+import { REPLY_FAILED } from '@/lib/store/chat-slice';
 import { mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
 import { useConversation } from './use-conversation';
@@ -167,6 +168,47 @@ describe('useConversation', () => {
       author: MessageAuthor.User,
       text: 'And to PDF?',
     });
+    expect(result.current.replyError).toBe('Down');
+  });
+
+  it('says why the reply failed, and replies when tried again', async () => {
+    mockServer.use(
+      http.post(
+        `${environment.apiUrl}/conversations/:id/reply`,
+        () =>
+          new HttpResponse(
+            formatEvent(ReplyEvent.Error, { error: 'The AI is busy.' }),
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          ),
+        { once: true },
+      ),
+    );
+    const { result } = await renderLoaded();
+
+    await act(() => result.current.send('And to PDF?'));
+    await waitFor(() =>
+      expect(result.current.replyError).toBe('The AI is busy.'),
+    );
+
+    await act(() => result.current.retryReply());
+
+    expect(result.current.replyError).toBeUndefined();
+    await waitFor(() =>
+      expect(result.current.messages.at(-1)?.author).toBe(MessageAuthor.Ai),
+    );
+  });
+
+  it('says the reply failed when the API can’t be reached', async () => {
+    mockServer.use(
+      http.post(`${environment.apiUrl}/conversations/:id/reply`, () =>
+        HttpResponse.error(),
+      ),
+    );
+    const { result } = await renderLoaded();
+
+    await act(() => result.current.send('And to PDF?'));
+
+    await waitFor(() => expect(result.current.replyError).toBe(REPLY_FAILED));
   });
 
   it('takes the message back out if sending fails', async () => {

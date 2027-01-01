@@ -47,6 +47,8 @@ interface ChatState {
    * has finished streaming, failed or been stopped.
    */
   replying: Record<string, true>;
+  /** Why the latest reply failed, per conversation, until it's tried again. */
+  replyErrors: Record<string, string>;
 }
 
 const initialState: ChatState = {
@@ -57,7 +59,18 @@ const initialState: ChatState = {
   openArticles: {},
   pendingAttachments: {},
   replying: {},
+  replyErrors: {},
 };
+
+/** Said when a reply fails without the API saying why, e.g. offline. */
+export const REPLY_FAILED = 'Cove couldn’t reply just now.';
+
+/** What the API said went wrong with a reply, if anything. */
+function replyErrorFrom(error: unknown): string {
+  const said = (error as { data?: { error?: unknown } } | undefined)?.data
+    ?.error;
+  return typeof said === 'string' ? said : REPLY_FAILED;
+}
 
 /** The same empty list each time, so selectors don't re-render for nothing. */
 const NO_ATTACHMENTS: PendingAttachment[] = [];
@@ -148,13 +161,21 @@ export const chatSlice = createSlice({
     const { sendMessage, streamReply } = coveApi.endpoints;
     builder
       .addMatcher(sendMessage.matchPending, (state, action) => {
-        state.replying[action.meta.arg.originalArgs.conversationId] = true;
+        const { conversationId } = action.meta.arg.originalArgs;
+        state.replying[conversationId] = true;
+        delete state.replyErrors[conversationId];
       })
       .addMatcher(sendMessage.matchRejected, (state, action) => {
         delete state.replying[action.meta.arg.originalArgs.conversationId];
       })
       .addMatcher(streamReply.matchPending, (state, action) => {
         state.replying[action.meta.arg.originalArgs] = true;
+        delete state.replyErrors[action.meta.arg.originalArgs];
+      })
+      .addMatcher(streamReply.matchRejected, (state, action) => {
+        state.replyErrors[action.meta.arg.originalArgs] = replyErrorFrom(
+          action.payload,
+        );
       })
       .addMatcher(
         isAnyOf(streamReply.matchFulfilled, streamReply.matchRejected),
@@ -176,6 +197,8 @@ export const chatSlice = createSlice({
       state.openArticles[key],
     selectReplying: (state, conversationId: string) =>
       state.replying[conversationId] === true,
+    selectReplyError: (state, conversationId: string): string | undefined =>
+      state.replyErrors[conversationId],
     selectPendingAttachments: (state, key: string) =>
       state.pendingAttachments[key] ?? NO_ATTACHMENTS,
   },
@@ -202,6 +225,7 @@ export const {
   selectMobileView,
   selectOpenArticle,
   selectPendingAttachments,
+  selectReplyError,
   selectReplying,
   selectSidebarCollapsed,
 } = chatSlice.selectors;
