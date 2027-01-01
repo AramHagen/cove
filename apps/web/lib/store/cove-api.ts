@@ -27,7 +27,12 @@ import { environment } from '@/lib/environment';
 import { whenMockApiReady } from '@/lib/mock-api';
 import { readEvents } from '@/lib/sse';
 
-const fetchFromApi = fetchBaseQuery({ baseUrl: environment.apiUrl });
+// The API is on another origin, so the browser only sends the session cookie
+// when asked to. (Like withCredentials: true on Angular's HttpClient.)
+const fetchFromApi = fetchBaseQuery({
+  baseUrl: environment.apiUrl,
+  credentials: 'include',
+});
 
 /** Waits for the mock API when mock data is on, so no request slips past it. */
 const baseQuery: BaseQueryFn<
@@ -244,6 +249,7 @@ export const coveApi = createApi({
               {
                 method: 'POST',
                 headers: { Accept: 'text/event-stream' },
+                credentials: 'include',
                 signal,
               },
             );
