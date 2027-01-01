@@ -1,9 +1,13 @@
-import { Feedback, MessageAuthor, ReplyEvent } from '@cove/shared-types';
+import {
+  Feedback,
+  formatEvent,
+  MessageAuthor,
+  ReplyEvent,
+} from '@cove/shared-types';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { environment } from '@/lib/environment';
-import { formatEvent } from '@/lib/sse';
 import { mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
 import { useConversation } from './use-conversation';

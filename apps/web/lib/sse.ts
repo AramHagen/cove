@@ -4,11 +4,6 @@ export interface ServerSentEvent {
   data: unknown;
 }
 
-/** Formats an event as it goes over the wire. */
-export function formatEvent(event: string, data: unknown): string {
-  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-}
-
 /** One event block ("event: …" and "data: …" lines), or null if empty. */
 function parseBlock(block: string): ServerSentEvent | null {
   let event = 'message';

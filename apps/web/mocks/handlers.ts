@@ -4,6 +4,7 @@ import {
   type Conversation,
   ConversationStatus,
   ConversationTopic,
+  formatEvent,
   type Message,
   MessageAuthor,
   previewOf,
@@ -17,7 +18,6 @@ import {
   type UpdateConversationRequest,
 } from '@cove/shared-types';
 import { delay, http, HttpResponse } from 'msw';
-import { formatEvent } from '@/lib/sse';
 import { ARTICLES, POPULAR, SUGGESTED } from '@cove/seed-data';
 import type { MockDatabase } from './data';
 import type { SessionStore } from './session';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatEvent, readEvents, type ServerSentEvent } from './sse';
+import { formatEvent } from '@cove/shared-types';
+import { readEvents, type ServerSentEvent } from './sse';
 
 /** A stream that delivers the text in the given pieces. */
 function streamOf(...pieces: string[]) {
