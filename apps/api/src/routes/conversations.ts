@@ -8,8 +8,15 @@ import {
 } from '@cove/shared-types';
 import { SUGGESTED } from '@cove/seed-data';
 import { Router } from 'express';
+import type { Types } from 'mongoose';
 import { aiConfigured } from '../ai/replies.js';
 import { streamReply } from '../ai/stream-reply.js';
+import {
+  deleteAttachments,
+  markSent,
+  type StoredAttachment,
+  unsentAttachments,
+} from '../attachments/store.js';
 import { badRequest, HttpError, notFound } from '../http-error.js';
 import { ArticleModel } from '../models/article.js';
 import { ConversationModel } from '../models/conversation.js';
@@ -17,6 +24,7 @@ import { MessageModel } from '../models/message.js';
 import { UserModel } from '../models/user.js';
 import { toArticle, toConversation, toMessage } from '../serialize.js';
 import {
+  attachmentIds,
   bodyOf,
   flag,
   idFrom,
@@ -36,15 +44,49 @@ async function ownConversation(customerId: string, rawId: unknown) {
   return conversation;
 }
 
-/** A message's text, which can't be empty until files can be sent. */
-function requiredText(body: Record<string, unknown>) {
-  if (body.attachmentIds !== undefined) {
-    throw badRequest("Attachments aren't available yet");
-  }
+/**
+ * What a new message says: its text and the customer's uploaded files. It
+ * needs one or the other.
+ */
+async function messageContent(
+  customerId: string,
+  body: Record<string, unknown>,
+) {
   const text = messageText(body.text);
-  if (!text) throw badRequest('Write a message');
-  return text;
+  const ids = attachmentIds(body.attachmentIds);
+  if (!text && ids.length === 0) {
+    throw badRequest('Write a message or attach a file');
+  }
+  return { text, attachments: await unsentAttachments(customerId, ids) };
 }
+
+/** Saves the customer's message, and its files as sent with it. */
+async function saveMessage(
+  conversationId: Types.ObjectId,
+  text: string,
+  attachments: StoredAttachment[],
+  createdAt: Date,
+) {
+  const message = await MessageModel.create({
+    conversationId,
+    author: MessageAuthor.User,
+    text,
+    ...(attachments.length > 0 && { attachments }),
+    createdAt,
+  });
+  await markSent(attachments, message._id);
+  return message;
+}
+
+/** What the conversation list shows for a message: its text, or a file. */
+const previewFor = (text: string, attachments: StoredAttachment[]) =>
+  previewOf(text || (attachments[0]?.name ?? ''));
+
+/** A message as the AI reads it: its text, and the names of its files. */
+const turnText = (text: string, attachments?: { name: string }[] | null) =>
+  [text, ...(attachments ?? []).map(({ name }) => `[Attached file: ${name}]`)]
+    .filter(Boolean)
+    .join('\n');
 
 conversations.get('/', async (_req, res) => {
   const list = await ConversationModel.find({
@@ -57,22 +99,22 @@ conversations.get('/', async (_req, res) => {
 
 conversations.post('/', async (req, res) => {
   const body = bodyOf(req.body);
-  const text = requiredText(body);
   const topic = oneOf(body.topic, Object.values(ConversationTopic), 'topic');
+  const { text, attachments } = await messageContent(
+    res.locals.customerId,
+    body,
+  );
   const now = new Date();
   const conversation = await ConversationModel.create({
     customerId: res.locals.customerId,
-    title: topic ? TOPIC_TITLES[topic] : previewOf(text, 40),
+    title: topic
+      ? TOPIC_TITLES[topic]
+      : previewOf(text || (attachments[0]?.name ?? ''), 40),
     topic: topic ?? ConversationTopic.Problem,
-    preview: previewOf(text),
+    preview: previewFor(text, attachments),
     updatedAt: now,
   });
-  const message = await MessageModel.create({
-    conversationId: conversation._id,
-    author: MessageAuthor.User,
-    text,
-    createdAt: now,
-  });
+  const message = await saveMessage(conversation._id, text, attachments, now);
   const response: StartConversationResponse = {
     conversation: toConversation(conversation),
     messages: [toMessage(message)],
@@ -98,6 +140,15 @@ conversations.delete('/:id', async (req, res) => {
     res.locals.customerId,
     req.params.id,
   );
+  const withFiles = await MessageModel.find(
+    { conversationId: conversation._id, 'attachments.0': { $exists: true } },
+    { attachments: 1 },
+  ).lean();
+  await deleteAttachments(
+    withFiles.flatMap(({ attachments }) =>
+      (attachments ?? []).map(({ id }) => id),
+    ),
+  );
   await MessageModel.deleteMany({ conversationId: conversation._id });
   await conversation.deleteOne();
   res.status(204).end();
@@ -121,15 +172,13 @@ conversations.post('/:id/messages', async (req, res) => {
     res.locals.customerId,
     req.params.id,
   );
-  const text = requiredText(bodyOf(req.body));
+  const { text, attachments } = await messageContent(
+    res.locals.customerId,
+    bodyOf(req.body),
+  );
   const now = new Date();
-  const message = await MessageModel.create({
-    conversationId: conversation._id,
-    author: MessageAuthor.User,
-    text,
-    createdAt: now,
-  });
-  conversation.preview = previewOf(text);
+  const message = await saveMessage(conversation._id, text, attachments, now);
+  conversation.preview = previewFor(text, attachments);
   conversation.updatedAt = now;
   await conversation.save();
   const response: SendMessageResponse = { message: toMessage(message) };
@@ -145,7 +194,7 @@ conversations.post('/:id/reply', async (req, res) => {
   const conversation = await ownConversation(customerId, req.params.id);
   const turns = await MessageModel.find(
     { conversationId: conversation._id },
-    { author: 1, text: 1 },
+    { author: 1, text: 1, attachments: 1 },
   )
     .sort({ createdAt: 1, _id: 1 })
     .lean();
@@ -156,9 +205,9 @@ conversations.post('/:id/reply', async (req, res) => {
   const customer = await UserModel.findById(customerId, { name: 1 }).lean();
   await streamReply(res, {
     conversationId: conversation._id,
-    turns: turns.map(({ author, text }) => ({
+    turns: turns.map(({ author, text, attachments }) => ({
       author: author as MessageAuthor,
-      text,
+      text: turnText(text, attachments),
     })),
     customerName: customer?.name ?? 'the customer',
   });
