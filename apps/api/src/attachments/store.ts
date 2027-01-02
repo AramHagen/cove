@@ -1,6 +1,7 @@
 import type { Readable } from 'node:stream';
 import mongoose, { Types } from 'mongoose';
 import { badRequest } from '../http-error.js';
+import { readableText } from './contents.js';
 
 // Files live in MongoDB itself, with GridFS: each is split into chunks in
 // `attachments.chunks`, and described in `attachments.files` by its name,
@@ -25,6 +26,8 @@ interface FileMetadata {
   type: string;
   /** Set once the file is sent with a message; it can't be sent again. */
   messageId?: Types.ObjectId;
+  /** Its text, for the AI to read: text files and PDFs only. */
+  text?: string;
 }
 
 interface FileDocument {
@@ -56,8 +59,15 @@ export async function saveAttachment(
   customerId: string,
   file: { name: string; type: string; buffer: Buffer },
 ): Promise<StoredAttachment> {
-  await forgetUnsent(customerId);
-  const metadata: FileMetadata = { customerId, type: file.type };
+  const [text] = await Promise.all([
+    readableText(file.type, file.buffer),
+    forgetUnsent(customerId),
+  ]);
+  const metadata: FileMetadata = {
+    customerId,
+    type: file.type,
+    ...(text && { text }),
+  };
   const upload = bucket().openUploadStream(file.name, { metadata });
   await new Promise<void>((resolve, reject) => {
     upload.once('finish', resolve).once('error', reject);
@@ -139,6 +149,33 @@ export async function openAttachment(
     attachment: stored(file),
     content: bucket().openDownloadStream(file._id),
   };
+}
+
+/** The text of those files that have some, by id, for the AI to read. */
+export async function attachmentTexts(
+  ids: readonly Types.ObjectId[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const found = await files()
+    .find(
+      { _id: { $in: [...ids] }, 'metadata.text': { $exists: true } },
+      { projection: { 'metadata.text': 1 } },
+    )
+    .toArray();
+  return new Map(
+    found.flatMap(({ _id, metadata }) =>
+      metadata.text ? [[_id.toString(), metadata.text]] : [],
+    ),
+  );
+}
+
+/** A file's whole contents, e.g. an image to show the AI. */
+export async function attachmentBytes(id: Types.ObjectId): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of bucket().openDownloadStream(id)) {
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
 }
 
 /** Deletes the files, e.g. with the conversation they were sent in. */
