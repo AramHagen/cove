@@ -1,7 +1,7 @@
 import { CircleAlert, FileText, LoaderCircle, X } from 'lucide-react';
 import Image from 'next/image';
 import { IconButton } from '@/components/ui/icon-button';
-import { formatFileSize, UploadStatus } from '@/lib/attachments';
+import { describeFile, splitFileName, UploadStatus } from '@/lib/attachments';
 import { cn } from '@/lib/utils';
 
 export interface ComposerAttachment {
@@ -32,6 +32,36 @@ export function AttachmentThumbnail({
   ) : (
     <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-alt text-text-muted [&_svg]:size-5 [&_svg]:stroke-[1.5]">
       <FileText aria-hidden />
+    </span>
+  );
+}
+
+/**
+ * A file's name and a line under it. A long name is shortened in the middle,
+ * so its extension still shows: "_82dac6190e7c….pdf".
+ */
+export function FileDetails({
+  name,
+  detail,
+  failed = false,
+}: Readonly<{ name: string; detail: string; failed?: boolean }>) {
+  const { base, extension } = splitFileName(name);
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {/* Split for the eye only; a screen reader hears the name whole. */}
+      <span className="sr-only">{name}</span>
+      <span aria-hidden className="flex min-w-0 text-label-small text-text">
+        <span className="truncate">{base}</span>
+        <span className="shrink-0">{extension}</span>
+      </span>
+      <span
+        className={cn(
+          'truncate text-body-xsmall',
+          failed ? 'text-danger' : 'text-text-muted',
+        )}
+      >
+        {detail}
+      </span>
     </span>
   );
 }
@@ -107,7 +137,7 @@ export function AttachmentChip({
     return <ImageTile attachment={attachment} onRemove={onRemove} />;
   }
 
-  let detail = formatFileSize(size);
+  let detail = describeFile(name, size);
   if (status === UploadStatus.Uploading) detail = 'Uploading…';
   if (failed) detail = error ?? "Couldn't upload";
 
@@ -115,22 +145,13 @@ export function AttachmentChip({
     <li
       aria-busy={status === UploadStatus.Uploading}
       className={cn(
-        'flex w-56 items-center gap-2.5 rounded-lg border bg-surface p-2',
+        // As tall as an image tile, so a row of both lines up.
+        'flex h-16 w-56 items-center gap-2.5 rounded-lg border bg-surface px-2',
         failed ? 'border-danger' : 'border-border',
       )}
     >
       <AttachmentThumbnail previewUrl={null} />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="truncate text-label-small text-text">{name}</p>
-        <p
-          className={cn(
-            'truncate text-body-xsmall',
-            failed ? 'text-danger' : 'text-text-muted',
-          )}
-        >
-          {detail}
-        </p>
-      </div>
+      <FileDetails name={name} detail={detail} failed={failed} />
       <IconButton
         label={`Remove ${name}`}
         icon={<X />}

@@ -92,3 +92,38 @@ test('starts a conversation with only a pasted screenshot', async ({
   ).toBeVisible();
   await expect(page.getByText(/I've got “screenshot.png”/)).toBeVisible();
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`shows a sent image and a long-named PDF in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/c/export-pdf');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Attach files' }).click();
+    await (
+      await chooser
+    ).setFiles([
+      { name: 'logo.png', mimeType: 'image/png', buffer: PNG },
+      {
+        name: '_82dac6190e7c49eb9b937ad20cd1f0-sentences-2.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4'),
+      },
+    ]);
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    const sent = page.getByRole('list', { name: 'Attachments' }).last();
+    const pdf = sent.getByRole('link', { name: /sentences-2\.pdf/ });
+    await expect(pdf).toContainText('PDF · 8 B');
+    // Shortened in the middle: the extension still shows.
+    await expect(pdf.getByText('.pdf', { exact: true })).toBeVisible();
+    // The file sits on its own line, under the image.
+    const image = await sent
+      .getByRole('link', { name: 'logo.png' })
+      .boundingBox();
+    const file = await pdf.boundingBox();
+    expect(file?.y).toBeGreaterThan((image?.y ?? 0) + (image?.height ?? 0));
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}

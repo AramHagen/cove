@@ -150,7 +150,7 @@ describe('ChatMessage', () => {
         'download',
         'invoice.pdf',
       );
-      expect(list).toHaveTextContent('48 KB');
+      expect(list).toHaveTextContent('PDF · 48 KB');
       expect(screen.getByText('Here they are')).toBeVisible();
     });
 

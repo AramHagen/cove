@@ -294,7 +294,7 @@ describe('Composer', () => {
       );
 
       const list = screen.getByRole('list', { name: 'Attached files' });
-      expect(list).toHaveTextContent('invoice.pdf48 KB');
+      expect(list).toHaveTextContent('invoice.pdfPDF · 48 KB');
       await userEvent.click(
         screen.getByRole('button', { name: 'Remove invoice.pdf' }),
       );
