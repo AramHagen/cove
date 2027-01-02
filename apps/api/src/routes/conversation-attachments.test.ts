@@ -2,7 +2,9 @@ import { MessageAuthor } from '@cove/shared-types';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pdfSaying } from '../../test/pdf.js';
 import { signedIn, type SignedInClient } from '../../test/signed-in.js';
+import { MAX_FILE_TEXT } from '../attachments/contents.js';
 import { replyTo } from '../ai/replies.js';
 import { app } from '../app.js';
 
@@ -25,11 +27,15 @@ describe('messages with attachments', () => {
     api = await signedIn();
   });
 
-  const upload = async (filename: string) =>
+  const upload = async (
+    filename: string,
+    content: Buffer = PNG,
+    contentType = filename.endsWith('.pdf') ? 'application/pdf' : 'image/png',
+  ) =>
     (
       await api
         .post('/api/attachments')
-        .attach('file', PNG, { filename, contentType: 'image/png' })
+        .attach('file', content, { filename, contentType })
         .expect(201)
     ).body as { id: string; url: string };
 
@@ -139,11 +145,12 @@ describe('messages with attachments', () => {
     ).toBe(0);
   });
 
-  it('tells the AI which files were sent', async () => {
-    const file = await upload('invoice.png');
+  it('lets the AI read the files sent, and see the latest images', async () => {
+    const pdf = await upload('invoice.pdf', pdfSaying('Total: 49.00 EUR'));
+    const image = await upload('screenshot.png');
     const { body } = await api
       .post('/api/conversations')
-      .send({ text: 'Is this right?', attachmentIds: [file.id] })
+      .send({ text: 'Is this right?', attachmentIds: [pdf.id, image.id] })
       .expect(201);
 
     await api
@@ -153,8 +160,46 @@ describe('messages with attachments', () => {
     expect(vi.mocked(replyTo).mock.calls[0]?.[0]).toEqual([
       {
         author: MessageAuthor.User,
-        text: 'Is this right?\n[Attached file: invoice.png]',
+        text: [
+          'Is this right?',
+          '<attached_file name="invoice.pdf">\nTotal: 49.00 EUR\n</attached_file>',
+          '[Attached image: screenshot.png]',
+        ].join('\n'),
+        images: [`data:image/png;base64,${PNG.toString('base64')}`],
       },
     ]);
+  });
+
+  it('names earlier images, and files past what a reply can read', async () => {
+    const text = (letter: string) => Buffer.from(letter.repeat(MAX_FILE_TEXT));
+    const [old, a] = [
+      await upload('old.png'),
+      await upload('a.txt', text('a'), 'text/plain'),
+    ];
+    const { body } = await api
+      .post('/api/conversations')
+      .send({ text: 'First', attachmentIds: [old.id, a.id] })
+      .expect(201);
+    const id = body.conversation.id;
+    const [b, c] = [
+      await upload('b.txt', text('b'), 'text/plain'),
+      await upload('c.txt', text('c'), 'text/plain'),
+    ];
+    await api
+      .post(`/api/conversations/${id}/messages`)
+      .send({ text: 'Then', attachmentIds: [b.id, c.id] })
+      .expect(201);
+
+    await api.post(`/api/conversations/${id}/reply`).expect(200);
+
+    const [first, then] = vi.mocked(replyTo).mock.calls[0]?.[0] ?? [];
+    // The newest files fill the room; the oldest is known by its name.
+    expect(then?.text).toContain('<attached_file name="b.txt">');
+    expect(then?.text).toContain('<attached_file name="c.txt">');
+    expect(first?.text).toBe(
+      'First\n[Attached image: old.png (not shown)]\n[Attached file: a.txt]',
+    );
+    expect(first).not.toHaveProperty('images');
+    expect(then).not.toHaveProperty('images');
   });
 });

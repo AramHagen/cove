@@ -95,6 +95,7 @@ describe('AI replies', () => {
       model: config.groqModel,
       stream: true,
       reasoning_effort: 'low',
+      max_completion_tokens: 2048,
       include_reasoning: false,
       messages: [
         {
@@ -108,6 +109,55 @@ describe('AI replies', () => {
     });
     // Stopping the reply stops the request to the model.
     expect(requestOptions).toEqual({ signal });
+  });
+
+  it('use the model that sees images when the customer sent some', async () => {
+    groqStreams(['I see the error.']);
+    const image = 'data:image/png;base64,iVBORw0KGgo=';
+
+    await allOf(
+      replyTo(
+        [{ author: MessageAuthor.User, text: 'This?', images: [image] }],
+        options(),
+      ),
+    );
+
+    const [params] = groq.create.mock.calls[0] ?? [];
+    expect(params).toMatchObject({
+      model: config.groqVisionModel,
+      include_reasoning: false,
+      messages: [
+        { role: 'system' },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'This?' },
+            { type: 'image_url', image_url: { url: image } },
+          ],
+        },
+      ],
+    });
+    // Qwen doesn't think first, and writes within Groq's free limit.
+    expect(params).toMatchObject({
+      reasoning_effort: 'none',
+      max_completion_tokens: 700,
+    });
+  });
+
+  it('use other models as they are, with a short reply', async () => {
+    groqStreams(['Hi.']);
+    const saved = config.groqModel;
+    config.groqModel = 'some/other-model';
+
+    await allOf(replyTo([customer('Hi')], options()));
+
+    const [params] = groq.create.mock.calls[0] ?? [];
+    expect(params).toMatchObject({
+      model: 'some/other-model',
+      max_completion_tokens: 700,
+    });
+    expect(params).not.toHaveProperty('reasoning_effort');
+    config.groqModel = saved;
   });
 });
 

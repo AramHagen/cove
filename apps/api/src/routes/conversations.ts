@@ -10,6 +10,7 @@ import { SUGGESTED } from '@cove/seed-data';
 import { Router } from 'express';
 import type { Types } from 'mongoose';
 import { aiConfigured } from '../ai/replies.js';
+import { turnsFor } from '../ai/turns.js';
 import { streamReply } from '../ai/stream-reply.js';
 import {
   deleteAttachments,
@@ -81,12 +82,6 @@ async function saveMessage(
 /** What the conversation list shows for a message: its text, or a file. */
 const previewFor = (text: string, attachments: StoredAttachment[]) =>
   previewOf(text || (attachments[0]?.name ?? ''));
-
-/** A message as the AI reads it: its text, and the names of its files. */
-const turnText = (text: string, attachments?: { name: string }[] | null) =>
-  [text, ...(attachments ?? []).map(({ name }) => `[Attached file: ${name}]`)]
-    .filter(Boolean)
-    .join('\n');
 
 conversations.get('/', async (_req, res) => {
   const list = await ConversationModel.find({
@@ -212,10 +207,7 @@ conversations.post('/:id/reply', async (req, res) => {
   }
   await streamReply(res, {
     conversationId: conversation._id,
-    turns: turns.map(({ author, text, attachments }) => ({
-      author: author as MessageAuthor,
-      text: turnText(text, attachments),
-    })),
+    turns: await turnsFor(turns),
     customerName: customer?.name ?? 'the customer',
   });
 });

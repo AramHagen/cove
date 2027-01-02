@@ -7,6 +7,9 @@ import { config } from '../config.js';
 /** Plenty for a chat reply of a few sentences, and the thinking before it. */
 const MAX_TOKENS = 2048;
 
+/** A chat reply without thinking: a few sentences are about 100 tokens. */
+const MAX_SHORT_TOKENS = 700;
+
 /** How much of a long conversation the model reads: its latest messages. */
 const MAX_MESSAGES = 40;
 
@@ -14,6 +17,8 @@ const MAX_MESSAGES = 40;
 export interface Turn {
   author: MessageAuthor;
   text: string;
+  /** Images the customer sent with it, as data URLs, for the model to see. */
+  images?: readonly string[];
 }
 
 /** Whether AI replies are set up in apps/api/.env. */
@@ -28,6 +33,8 @@ const knowledgeBase = ARTICLES.map(
 export const INSTRUCTIONS = `You are Cove's customer-support assistant, chatting with a customer in the Cove app.
 
 Answer from the help articles below. Keep replies short and friendly, as in a chat: a few sentences, plain text, no headings. Ask one question when you need more details.
+
+Files the customer attaches come inside <attached_file> tags, and images they attach you can see. Use what's in them to help, and say so when a file doesn't show what they asked about.
 
 You can't see the customer's account, invoices or payments, and you can't change anything for them. Don't invent details about their account. When they need something only the team can do, such as a refund or an account change, say so plainly and tell them what to expect from the help articles.
 
@@ -45,10 +52,49 @@ export function messagesFor(
   const said = turns.filter(({ text }) => text.trim()).slice(-MAX_MESSAGES);
   const first = said.findIndex(({ author }) => author === MessageAuthor.User);
   if (first === -1) return [];
-  return said.slice(first).map(({ author, text }) => ({
-    role: author === MessageAuthor.User ? 'user' : 'assistant',
-    content: text,
-  }));
+  return said.slice(first).map(({ author, text, images = [] }) => {
+    if (author !== MessageAuthor.User)
+      return { role: 'assistant', content: text };
+    if (images.length === 0) return { role: 'user', content: text };
+    return {
+      role: 'user',
+      content: [
+        { type: 'text', text },
+        ...images.map((url) => ({
+          type: 'image_url' as const,
+          image_url: { url },
+        })),
+      ],
+    };
+  });
+}
+
+/**
+ * The model for this reply, and how it thinks: one that can see images when
+ * the customer sent some. A chat reply needs little thinking, and answers
+ * sooner with less: gpt-oss models think briefly, Qwen models not at all.
+ * Groq's free tier lets Qwen write only 1,000 tokens a minute, so its
+ * replies are kept shorter.
+ */
+function modelFor(turns: readonly Turn[]) {
+  const model = turns.some(({ images }) => images?.length)
+    ? config.groqVisionModel
+    : config.groqModel;
+  if (model.startsWith('openai/gpt-oss')) {
+    return {
+      model,
+      max_completion_tokens: MAX_TOKENS,
+      reasoning_effort: 'low' as const,
+    };
+  }
+  if (model.startsWith('qwen/')) {
+    return {
+      model,
+      max_completion_tokens: MAX_SHORT_TOKENS,
+      reasoning_effort: 'none' as const,
+    };
+  }
+  return { model, max_completion_tokens: MAX_SHORT_TOKENS };
 }
 
 let client: Groq | undefined;
@@ -64,11 +110,8 @@ export async function* replyTo(
   client ??= new Groq({ apiKey: config.groqApiKey });
   const stream = await client.chat.completions.create(
     {
-      model: config.groqModel,
-      max_completion_tokens: MAX_TOKENS,
-      // A chat reply needs little thinking, and answers sooner with less.
+      ...modelFor(turns),
       // The thinking itself isn't sent: only the reply is shown.
-      reasoning_effort: 'low',
       include_reasoning: false,
       stream: true,
       messages: [

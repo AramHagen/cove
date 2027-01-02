@@ -16,6 +16,8 @@ export const config = {
   groqApiKey: process.env.GROQ_API_KEY ?? '',
   /** Which of Groq's free models replies; they change, so it can be swapped. */
   groqModel: process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b',
+  /** The model that replies when the customer sends images: it can see them. */
+  groqVisionModel: process.env.GROQ_VISION_MODEL ?? 'qwen/qwen3.8-27b',
   /** Session cookies only travel over HTTPS in production. */
   secureCookies: process.env.NODE_ENV === 'production',
   /** Where the web app runs; only it may call the API from a browser. */
