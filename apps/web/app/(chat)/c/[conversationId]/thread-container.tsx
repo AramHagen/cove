@@ -103,13 +103,11 @@ export function ThreadContainer({
         )}
       >
         {conversation && <title>{`${conversation.title} | Cove`}</title>}
-        {conversation && (
-          <ConversationHeader
-            conversation={conversation}
-            knowledgeBase={knowledgeBaseToggle}
-            onBack={() => mobile.show(MobileView.ConversationList)}
-          />
-        )}
+        <ConversationHeader
+          conversation={conversation}
+          knowledgeBase={knowledgeBaseToggle}
+          onBack={() => mobile.show(MobileView.ConversationList)}
+        />
         <div className="min-h-0 flex-1">
           <ChatThread
             messages={messages}
