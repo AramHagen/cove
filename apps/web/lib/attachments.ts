@@ -14,3 +14,27 @@ export function formatFileSize(bytes: number): string {
 }
 
 export const isImage = (type: string) => type.startsWith('image/');
+
+/** A name that ends in an extension: "invoice" and ".pdf". */
+const WITH_EXTENSION = /^(.+?)(\.[a-z\d]{1,8})$/i;
+
+/**
+ * A file name split before its extension, so a long name can be shortened
+ * without losing the part that says what kind of file it is.
+ */
+export function splitFileName(name: string): {
+  base: string;
+  extension: string;
+} {
+  const [, base, extension] = WITH_EXTENSION.exec(name) ?? [];
+  return base && extension
+    ? { base, extension }
+    : { base: name, extension: '' };
+}
+
+/** What a file is, then its size: "PDF · 48 KB", or just the size. */
+export function describeFile(name: string, bytes: number): string {
+  const kind = splitFileName(name).extension.slice(1).toUpperCase();
+  const size = formatFileSize(bytes);
+  return kind ? `${kind} · ${size}` : size;
+}

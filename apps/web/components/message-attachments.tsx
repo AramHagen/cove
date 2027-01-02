@@ -1,11 +1,12 @@
 import type { Attachment } from '@cove/shared-types';
 import Image from 'next/image';
-import { AttachmentThumbnail } from '@/components/attachment-chip';
-import { formatFileSize, isImage } from '@/lib/attachments';
+import { AttachmentThumbnail, FileDetails } from '@/components/attachment-chip';
+import { describeFile, isImage } from '@/lib/attachments';
 
 /**
- * Files sent with a message, above its bubble: images as thumbnails that open
- * full size, other files as links that download them.
+ * Files sent with a message, above its bubble: images as thumbnails in a row
+ * that open full size, then other files, each on a line of its own, as links
+ * that download them.
  */
 export function MessageAttachments({
   attachments,
@@ -38,21 +39,17 @@ export function MessageAttachments({
         </li>
       ))}
       {files.map(({ id, name, size, url }) => (
-        <li key={id}>
+        <li
+          key={id}
+          className="flex basis-full justify-end group-data-[align=start]/message:justify-start"
+        >
           <a
             href={url}
             download={name}
-            className="flex w-56 items-center gap-2.5 rounded-lg border border-border bg-surface p-2 outline-none hover:bg-surface-alt focus-visible:shadow-focus"
+            className="flex h-16 w-64 items-center gap-2.5 rounded-lg border border-border bg-surface px-2 outline-none hover:bg-surface-alt focus-visible:shadow-focus"
           >
             <AttachmentThumbnail previewUrl={null} />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate text-label-small text-text">
-                {name}
-              </span>
-              <span className="text-body-xsmall text-text-muted">
-                {formatFileSize(size)}
-              </span>
-            </span>
+            <FileDetails name={name} detail={describeFile(name, size)} />
           </a>
         </li>
       ))}
