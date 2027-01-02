@@ -189,6 +189,11 @@ export interface ReplyDelta {
   text: string;
 }
 
+/** Formats a Server-Sent Event as it goes over the wire. */
+export function formatEvent(event: string, data: unknown): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
 /** PATCH /api/conversations/:id: rename or pin a conversation. */
 export interface UpdateConversationRequest {
   title?: string;

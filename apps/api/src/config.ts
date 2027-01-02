@@ -8,6 +8,10 @@ export const config = {
     clientId: process.env.GOOGLE_CLIENT_ID ?? '',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
   },
+  /** Writes Cove's replies; a free key from console.groq.com. */
+  groqApiKey: process.env.GROQ_API_KEY ?? '',
+  /** Which of Groq's free models replies; they change, so it can be swapped. */
+  groqModel: process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b',
   /** Session cookies only travel over HTTPS in production. */
   secureCookies: process.env.NODE_ENV === 'production',
   /** Where the web app runs; only it may call the API from a browser. */

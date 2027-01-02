@@ -1,4 +1,5 @@
 import {
+  type ApiError,
   type Article,
   type Attachment,
   type Conversation,
@@ -288,6 +289,7 @@ export const coveApi = createApi({
               };
             }
             let saved: Message | undefined;
+            let failure: ApiError | undefined;
             await readEvents(response.body, ({ event, data }) => {
               if (event === ReplyEvent.Delta) {
                 update((draft) => {
@@ -296,11 +298,19 @@ export const coveApi = createApi({
                 });
               } else if (event === ReplyEvent.Done) {
                 saved = data as Message;
+              } else if (event === ReplyEvent.Error) {
+                failure = data as ApiError;
               }
             });
             if (!saved) {
               replace();
-              return { error: { status: 'CUSTOM_ERROR', error: 'No reply' } };
+              return {
+                error: {
+                  status: 'CUSTOM_ERROR',
+                  error: 'No reply',
+                  data: failure,
+                },
+              };
             }
             replace(saved);
             return { data: saved };

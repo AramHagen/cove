@@ -3,7 +3,11 @@
 import type { Attachment, Feedback, Message } from '@cove/shared-types';
 import { useCallback, useMemo, useRef } from 'react';
 import { useHydrated } from '@/hooks/use-hydrated';
-import { replyCancelled, selectReplying } from '@/lib/store/chat-slice';
+import {
+  replyCancelled,
+  selectReplyError,
+  selectReplying,
+} from '@/lib/store/chat-slice';
 import {
   coveApi,
   STOPPED_REPLY_PREFIX,
@@ -26,7 +30,7 @@ const NONE: ThreadEntry[] = [];
  * One conversation: its details, messages, and what the reader can do in it.
  * Sending saves the message, then the AI's reply streams in.
  * `replyInProgress` is true from sending until the reply has finished, failed
- * or been stopped.
+ * or been stopped. If it failed, `replyError` says why until `retryReply`.
  */
 export function useConversation(conversationId: string) {
   const hydrated = useHydrated();
@@ -45,6 +49,9 @@ export function useConversation(conversationId: string) {
   const [rateMessage] = coveApi.useRateMessageMutation();
   const replyInProgress = useAppSelector((state) =>
     selectReplying(state, conversationId),
+  );
+  const replyError = useAppSelector((state) =>
+    selectReplyError(state, conversationId),
   );
   const dispatch = useAppDispatch();
   // Stop pressed while the message was still being sent: no reply then.
@@ -78,6 +85,12 @@ export function useConversation(conversationId: string) {
     [conversationId, dispatch, sendMessage],
   );
 
+  /** Asks for the reply again, after it failed. */
+  const retryReply = useCallback(
+    () => startReply(dispatch, conversationId),
+    [conversationId, dispatch],
+  );
+
   /** Stops the reply where it is; the reader's message and what's written stay. */
   const stop = useCallback(() => {
     stopRequested.current = true;
@@ -97,6 +110,8 @@ export function useConversation(conversationId: string) {
     isError: hydrated && isError,
     retry: refetch,
     replyInProgress,
+    replyError,
+    retryReply,
     send,
     stop,
     rate,

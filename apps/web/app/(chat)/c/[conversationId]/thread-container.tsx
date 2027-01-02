@@ -24,8 +24,17 @@ export function ThreadContainer({
   params,
 }: Readonly<{ params: Promise<{ conversationId: string }> }>) {
   const { conversationId } = use(params);
-  const { conversation, messages, isError, replyInProgress, send, stop, rate } =
-    useConversation(conversationId);
+  const {
+    conversation,
+    messages,
+    isError,
+    replyInProgress,
+    replyError,
+    retryReply,
+    send,
+    stop,
+    rate,
+  } = useConversation(conversationId);
   const composer = useComposer(conversationId);
   const attachments = useAttachments(conversationId);
   const voice = useVoiceInput(composer.append);
@@ -105,6 +114,8 @@ export function ThreadContainer({
           <ChatThread
             messages={messages}
             replyInProgress={replyInProgress}
+            replyError={replyError}
+            onRetryReply={() => void retryReply()}
             onFeedback={(messageId, feedback) => void rate(messageId, feedback)}
             onCopy={copy}
           />

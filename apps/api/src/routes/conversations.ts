@@ -8,10 +8,13 @@ import {
 } from '@cove/shared-types';
 import { SUGGESTED } from '@cove/seed-data';
 import { Router } from 'express';
-import { badRequest, notFound } from '../http-error.js';
+import { aiConfigured } from '../ai/replies.js';
+import { streamReply } from '../ai/stream-reply.js';
+import { badRequest, HttpError, notFound } from '../http-error.js';
 import { ArticleModel } from '../models/article.js';
 import { ConversationModel } from '../models/conversation.js';
 import { MessageModel } from '../models/message.js';
+import { UserModel } from '../models/user.js';
 import { toArticle, toConversation, toMessage } from '../serialize.js';
 import {
   bodyOf,
@@ -131,6 +134,34 @@ conversations.post('/:id/messages', async (req, res) => {
   await conversation.save();
   const response: SendMessageResponse = { message: toMessage(message) };
   res.status(201).json(response);
+});
+
+// The AI's reply to the customer's latest message, streamed as it's written.
+conversations.post('/:id/reply', async (req, res) => {
+  if (!aiConfigured()) {
+    throw new HttpError(501, 'AI replies aren’t available yet');
+  }
+  const customerId = res.locals.customerId;
+  const conversation = await ownConversation(customerId, req.params.id);
+  const turns = await MessageModel.find(
+    { conversationId: conversation._id },
+    { author: 1, text: 1 },
+  )
+    .sort({ createdAt: 1, _id: 1 })
+    .lean();
+  // One reply per message: the latest must be the customer's.
+  if (turns.at(-1)?.author !== MessageAuthor.User) {
+    throw badRequest('Nothing to reply to');
+  }
+  const customer = await UserModel.findById(customerId, { name: 1 }).lean();
+  await streamReply(res, {
+    conversationId: conversation._id,
+    turns: turns.map(({ author, text }) => ({
+      author: author as MessageAuthor,
+      text,
+    })),
+    customerName: customer?.name ?? 'the customer',
+  });
 });
 
 conversations.get('/:id/articles', async (req, res) => {

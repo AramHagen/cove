@@ -348,6 +348,47 @@ test('streams a reply word by word, and Stop keeps what was written', async ({
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`says when a reply failed, and tries again, in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    // The mock API always replies, so the first reply request fails here.
+    await page.addInitScript(() => {
+      const fetchForReal = window.fetch.bind(window);
+      let failures = 1;
+      window.fetch = (input, init) => {
+        if (String(input).endsWith('/reply') && failures-- > 0) {
+          return Promise.resolve(
+            new Response(
+              'event: error\ndata: {"error":"Cove couldn’t reply just now."}\n\n',
+              { headers: { 'Content-Type': 'text/event-stream' } },
+            ),
+          );
+        }
+        return fetchForReal(input, init);
+      };
+    });
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    await page
+      .getByRole('textbox', { name: 'Describe what you need help with' })
+      .fill('My card was charged twice this month');
+    await page.keyboard.press('Enter');
+
+    const failed = page
+      .getByRole('alert')
+      .filter({ hasText: 'couldn’t reply' });
+    await expect(failed).toHaveText('Cove couldn’t reply just now. Try again');
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+
+    await failed.getByRole('button', { name: 'Try again' }).click();
+
+    await expect(page.getByText('Thanks for the details')).toBeVisible();
+    await expect(failed).toBeHidden();
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
   for (const path of ['/', '/c/duplicate-charge']) {
     test(`${path} has no accessibility violations in ${colorScheme} mode`, async ({
       page,
