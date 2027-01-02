@@ -1,5 +1,5 @@
-import { Feedback } from '@cove/shared-types';
-import { isValidObjectId } from 'mongoose';
+import { ATTACHMENT_LIMITS, Feedback } from '@cove/shared-types';
+import { isValidObjectId, Types } from 'mongoose';
 import { badRequest } from './http-error.js';
 
 // Every value from a request is checked here before it reaches a query, so
@@ -24,6 +24,20 @@ export function messageText(value: unknown): string {
     throw badRequest(`Messages can be up to ${MAX_MESSAGE_LENGTH} characters`);
   }
   return text;
+}
+
+/** The ids of files sent with a message: none, or up to five, each once. */
+export function attachmentIds(value: unknown): Types.ObjectId[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw badRequest('attachmentIds must be a list');
+  if (value.length > ATTACHMENT_LIMITS.maxFiles) {
+    throw badRequest(`Attach up to ${ATTACHMENT_LIMITS.maxFiles} files`);
+  }
+  const ids = value.map(idFrom);
+  if (ids.some((id) => id === null) || new Set(ids).size !== ids.length) {
+    throw badRequest('Attachment not found');
+  }
+  return ids.map((id) => new Types.ObjectId(id as string));
 }
 
 /** One of the given values, or undefined when it's left out. */

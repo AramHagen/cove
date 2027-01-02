@@ -1,4 +1,10 @@
-import type { Article, Conversation, Message } from '@cove/shared-types';
+import type {
+  Article,
+  Attachment,
+  Conversation,
+  Message,
+} from '@cove/shared-types';
+import { config } from './config.js';
 
 // Database documents as the API returns them: string ids and ISO dates, in
 // the shapes of @cove/shared-types.
@@ -23,12 +29,32 @@ export const toConversation = (doc: ConversationFields): Conversation => ({
   updatedAt: doc.updatedAt.toISOString(),
 });
 
+interface AttachmentFields {
+  id: { toString(): string };
+  name: string;
+  type: string;
+  size: number;
+}
+
+/** A file, with the link the browser opens or downloads it from. */
+export const toAttachment = (doc: AttachmentFields): Attachment => {
+  const id = doc.id.toString();
+  return {
+    id,
+    name: doc.name,
+    type: doc.type,
+    size: doc.size,
+    url: `${config.publicUrl}/api/attachments/${id}`,
+  };
+};
+
 interface MessageFields {
   _id: { toString(): string };
   conversationId: { toString(): string };
   author: string;
   text: string;
   feedback?: string | null;
+  attachments?: AttachmentFields[] | null;
   createdAt: Date;
 }
 
@@ -39,6 +65,10 @@ export const toMessage = (doc: MessageFields): Message => ({
   text: doc.text,
   createdAt: doc.createdAt.toISOString(),
   feedback: (doc.feedback ?? null) as Message['feedback'],
+  // Only messages with files have the field, as in the mock API.
+  ...(doc.attachments?.length && {
+    attachments: doc.attachments.map(toAttachment),
+  }),
 });
 
 interface ArticleFields {

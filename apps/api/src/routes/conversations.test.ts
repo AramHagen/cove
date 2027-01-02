@@ -116,7 +116,7 @@ describe('conversations', () => {
       });
     });
 
-    it('refuses an empty message, an unknown topic, or files for now', async () => {
+    it('refuses an empty message, an unknown topic, or an unknown file', async () => {
       const responses = await Promise.all([
         api.post('/api/conversations').send({ text: '   ' }),
         api.post('/api/conversations').send({ text: 'Hi', topic: 'weather' }),
@@ -130,9 +130,9 @@ describe('conversations', () => {
         400, 400, 400, 400,
       ]);
       expect(responses.map(({ body }) => body.error)).toEqual([
-        'Write a message',
+        'Write a message or attach a file',
         'Unknown topic',
-        "Attachments aren't available yet",
+        'Attachment not found',
         'Text must be a string',
       ]);
     });
