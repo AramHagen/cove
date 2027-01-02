@@ -1,4 +1,3 @@
-import cors from 'cors';
 import express, {
   type ErrorRequestHandler,
   type RequestHandler,
@@ -57,8 +56,8 @@ export function createApp(
   const app = express();
   const limiters = authLimiters(authLimits);
   app.disable('x-powered-by');
-  // credentials: the web app sends the session cookie with its requests.
-  app.use(cors({ origin: config.webOrigins, credentials: true }));
+  // Requests come through the web app, which says who sent them.
+  app.set('trust proxy', config.trustProxy);
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/', (_req, res) => {

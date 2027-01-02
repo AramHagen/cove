@@ -9,6 +9,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Node's fetch needs a whole URL, not the browser's relative /api.
+    env: { NEXT_PUBLIC_API_URL: 'http://localhost:3000/api' },
     setupFiles: ['./test/setup.ts'],
     include: ['**/*.test.{ts,tsx}'],
     exclude: ['node_modules/**', '.next/**', 'e2e/**'],

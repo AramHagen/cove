@@ -46,10 +46,10 @@ describe('attachments', () => {
       name: 'screenshot.png',
       type: 'image/png',
       size: PNG.length,
-      url: `http://localhost:4000/api/attachments/${id}`,
+      url: `/api/attachments/${id}`,
     });
 
-    const served = await api.get(new URL(url).pathname).buffer(true);
+    const served = await api.get(url).buffer(true);
     expect(served.status).toBe(200);
     expect(Buffer.from(served.body)).toEqual(PNG);
     expect(served.headers).toMatchObject({

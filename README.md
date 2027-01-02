@@ -12,8 +12,11 @@ conversation.
     │
     ▼
   apps/web ─────────────── Next.js 16, React 19, Redux Toolkit + RTK Query
-    │  fetch, with a session cookie
+    │  fetch /api, with a session cookie
     │  (or MSW answers in the browser, with mock data)
+    ▼
+  apps/web passes /api on ─ a rewrite in next.config.ts
+    │
     ▼
   apps/api ─────────────── Express 5, Mongoose 9
     │               │
@@ -28,7 +31,9 @@ conversation.
   articles, the session) goes through RTK Query. Client-only state (theme,
   sidebar, drafts) lives in Redux slices. Components only take props; hooks in
   `hooks/` are the only place that talks to the store.
-- **apps/api** is a JSON API under `/api`. It signs customers in with a
+- **apps/api** is a JSON API under `/api`. The browser never calls it
+  directly: it calls the web app's own `/api`, which passes requests on, so
+  the session cookie stays on one site and the API needs no CORS. It signs customers in with a
   password or Google, stores conversations and attachments in MongoDB, and
   asks Groq for replies, which it streams back and saves.
 - **packages/shared-types** holds the types both apps use, so the web app and
@@ -121,7 +126,9 @@ files are mocked.
    pnpm dev
    ```
 
-   The web app is at http://localhost:3000 and the API at http://localhost:4000.
+   Open http://localhost:3000. The web app passes `/api` requests on to the
+   API at http://localhost:4000 (set `API_ORIGIN` when the API runs
+   elsewhere).
 
 `.env` and `.env.local` are not committed, so keys stay on your machine. The
 committed `apps/web/.env.development` and `.env.production` hold only public
