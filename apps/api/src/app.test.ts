@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { signedIn } from '../test/signed-in.js';
 import { app } from './app.js';
 import { ConversationModel } from './models/conversation.js';
+import { UserModel } from './models/user.js';
 
 const api = request(app);
 
@@ -70,5 +71,16 @@ describe('the API', () => {
     expect(response.body).toEqual({ error: 'Something went wrong' });
     expect(JSON.stringify(response.body)).not.toContain('exploded');
     quiet.mockRestore();
+  });
+
+  it('knows who is signed in from the session alone', async () => {
+    const client = await signedIn();
+    const findUser = vi.spyOn(UserModel, 'findById');
+
+    await client.get('/api/conversations').expect(200);
+
+    // Looking up the user too would cost another trip to the database.
+    expect(findUser).not.toHaveBeenCalled();
+    findUser.mockRestore();
   });
 });
