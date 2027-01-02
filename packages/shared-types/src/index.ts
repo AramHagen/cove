@@ -120,7 +120,8 @@ export interface Attachment {
 /** What can be attached: checked in the browser and again by the API. */
 export const ATTACHMENT_LIMITS = {
   maxFiles: 5,
-  maxBytes: 10 * 1024 * 1024,
+  // Vercel takes requests of up to 4.5 MB, the upload's form included.
+  maxBytes: 4 * 1024 * 1024,
   types: [
     'image/png',
     'image/jpeg',

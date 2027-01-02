@@ -93,7 +93,7 @@ describe('attachments', () => {
       'text/plain',
     );
     expect(huge.status).toBe(413);
-    expect(huge.body).toEqual({ error: 'Files can be up to 10 MB' });
+    expect(huge.body).toEqual({ error: 'Files can be up to 4 MB' });
     expect(await files().countDocuments()).toBe(0);
   });
 

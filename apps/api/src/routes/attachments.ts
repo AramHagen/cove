@@ -11,9 +11,9 @@ export const attachments = Router();
 
 const ALLOWED_TYPES: readonly string[] = ATTACHMENT_LIMITS.types;
 const WRONG_TYPE = 'Attach an image, a PDF or a text file';
-const TOO_LARGE = 'Files can be up to 10 MB';
+const TOO_LARGE = `Files can be up to ${ATTACHMENT_LIMITS.maxBytes / (1024 * 1024)} MB`;
 
-// One file per request, kept in memory until it's saved: at most 10 MB. A
+// One file per request, kept in memory until it's saved: at most 4 MB. A
 // file of the wrong type is refused before it's read.
 const upload = multer({
   storage: multer.memoryStorage(),
