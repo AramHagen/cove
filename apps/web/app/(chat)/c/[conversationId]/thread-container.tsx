@@ -1,7 +1,7 @@
 'use client';
 
+import type { Message } from '@cove/shared-types';
 import Link from 'next/link';
-import { use } from 'react';
 import { ChatThread } from '@/components/chat-thread';
 import { Composer } from '@/components/composer';
 import {
@@ -19,11 +19,17 @@ import { cn } from '@/lib/utils';
 import { useVoiceInput } from '@/hooks/use-voice-input';
 import { KnowledgeBaseContainer } from '../../knowledge-base-container';
 
-/** One conversation: header, messages and composer, wired to the store. */
+/**
+ * One conversation: header, messages and composer, wired to the store. The
+ * messages the server loaded show at once.
+ */
 export function ThreadContainer({
-  params,
-}: Readonly<{ params: Promise<{ conversationId: string }> }>) {
-  const { conversationId } = use(params);
+  conversationId,
+  serverMessages,
+}: Readonly<{
+  conversationId: string;
+  serverMessages: readonly Message[] | null;
+}>) {
   const {
     conversation,
     messages,
@@ -34,7 +40,7 @@ export function ThreadContainer({
     send,
     stop,
     rate,
-  } = useConversation(conversationId);
+  } = useConversation(conversationId, serverMessages);
   const composer = useComposer(conversationId);
   const attachments = useAttachments(conversationId);
   const voice = useVoiceInput(composer.append);

@@ -1,13 +1,10 @@
 import type { NextConfig } from 'next';
-
-/**
- * Where apps/api runs. The browser only ever talks to the web app: requests
- * to /api are passed on to the API, so the session cookie stays on one site
- * and the API needs no CORS. Read when the app is built.
- */
-const API_ORIGIN = process.env.API_ORIGIN ?? 'http://localhost:4000';
+import { API_ORIGIN } from './lib/api-origin';
 
 const nextConfig: NextConfig = {
+  // The browser only ever talks to the web app: requests to /api are passed
+  // on to the API, so the session cookie stays on one site and the API needs
+  // no CORS. API_ORIGIN is read when the app is built.
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` }];
   },

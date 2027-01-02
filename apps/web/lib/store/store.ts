@@ -1,5 +1,5 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import { chatSlice } from './chat-slice';
 import { coveApi } from './cove-api';
 
@@ -41,3 +41,4 @@ export type AppDispatch = AppStore['dispatch'];
 // Typed versions for the facade hooks, the only code that reads the store.
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
 export const useAppSelector = useSelector.withTypes<RootState>();
+export const useAppStore = useStore.withTypes<AppStore>();

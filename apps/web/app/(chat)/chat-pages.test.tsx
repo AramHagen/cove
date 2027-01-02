@@ -1,14 +1,13 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '@/lib/environment';
 import { spyOnFetch } from '@/test/fetch-spy';
 import { memorySession } from '@/mocks/session';
 import { freshMockHandlers, mockServer } from '@/test/mock-server';
 import { StoreWrapper } from '@/test/store-wrapper';
-import ConversationPage from './c/[conversationId]/page';
+import { ThreadContainer } from './c/[conversationId]/thread-container';
 import { ChatShell } from './chat-shell';
 import ChatLayout from './layout';
 import NewConversationPage from './page';
@@ -41,15 +40,15 @@ afterEach(() => {
 const renderWithStore = (ui: React.ReactNode) =>
   render(ui, { wrapper: StoreWrapper });
 
-/** Renders a conversation page; it suspends until its params resolve. */
+/**
+ * Renders a conversation page as the browser does when the server had no
+ * messages for it (conversation.test.tsx covers the server's part).
+ */
 async function renderConversation(conversationId: string) {
   at(`/c/${conversationId}`, conversationId);
   await act(async () => {
     renderWithStore(
-      <ConversationPage
-        params={Promise.resolve({ conversationId })}
-        searchParams={Promise.resolve({})}
-      />,
+      <ThreadContainer conversationId={conversationId} serverMessages={null} />,
     );
   });
 }
@@ -331,19 +330,5 @@ describe('conversation page', () => {
     expect(
       screen.getByRole('link', { name: 'Start a new conversation' }),
     ).toHaveAttribute('href', '/');
-  });
-
-  it('waits for the URL inside Suspense', () => {
-    // The page passes its params promise down instead of awaiting it.
-    renderWithStore(
-      <Suspense fallback={<p>Loading</p>}>
-        <ConversationPage
-          params={new Promise(() => {})}
-          searchParams={Promise.resolve({})}
-        />
-      </Suspense>,
-    );
-
-    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

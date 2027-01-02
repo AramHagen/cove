@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
-import { ThreadContainer } from './thread-container';
+import { Conversation } from './conversation';
 
 /**
- * A conversation. The id comes from the URL, read inside Suspense so the app
+ * A conversation. The id and the session are read inside Suspense, so the app
  * shell around it can still be prerendered.
  */
 export default function ConversationPage({
@@ -10,7 +10,7 @@ export default function ConversationPage({
 }: PageProps<'/c/[conversationId]'>) {
   return (
     <Suspense fallback={<div className="flex-1" />}>
-      <ThreadContainer params={params} />
+      <Conversation params={params} />
     </Suspense>
   );
 }

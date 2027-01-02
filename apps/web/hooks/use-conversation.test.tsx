@@ -1,6 +1,7 @@
 import {
   Feedback,
   formatEvent,
+  type Message,
   MessageAuthor,
   ReplyEvent,
 } from '@cove/shared-types';
@@ -10,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { environment } from '@/lib/environment';
 import { REPLY_FAILED } from '@/lib/store/chat-slice';
 import { mockServer } from '@/test/mock-server';
+import { spyOnFetch } from '@/test/fetch-spy';
 import { StoreWrapper } from '@/test/store-wrapper';
 import { useConversation } from './use-conversation';
 
@@ -227,5 +229,46 @@ describe('useConversation', () => {
     await act(() => result.current.rate(replyId, Feedback.Down));
 
     expect(result.current.messages[1].feedback).toBe(Feedback.Down);
+  });
+});
+
+describe('useConversation with messages from the server', () => {
+  const fromServer: Message[] = [
+    {
+      id: 'm1',
+      conversationId: ID,
+      author: MessageAuthor.User,
+      text: 'Can I export my chats?',
+      feedback: null,
+      createdAt: '2027-01-01T10:00:00.000Z',
+    },
+  ];
+
+  it('shows them at once, and doesn’t ask for them again', async () => {
+    const requests = spyOnFetch();
+
+    const { result } = renderHook(() => useConversation(ID, fromServer), {
+      wrapper: StoreWrapper,
+    });
+
+    expect(result.current.messages).toEqual(fromServer);
+    expect(result.current.isLoading).toBe(false);
+    // The conversation list still loads; the messages don't.
+    await waitFor(() =>
+      expect(requests.paths()).toContain('/api/conversations'),
+    );
+    expect(requests.paths()).not.toContain(`/api/conversations/${ID}/messages`);
+  });
+
+  it('keeps what’s already loaded, which may be newer', async () => {
+    const view = renderHook(
+      ({ server }: { server?: Message[] }) => useConversation(ID, server),
+      { wrapper: StoreWrapper, initialProps: {} },
+    );
+    await waitFor(() => expect(view.result.current.messages).toHaveLength(2));
+
+    view.rerender({ server: fromServer });
+
+    expect(view.result.current.messages).toHaveLength(2);
   });
 });
