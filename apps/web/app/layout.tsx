@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Inter, Source_Serif_4 } from 'next/font/google';
 import { StoreProvider } from '@/components/store-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { accentScript, DEFAULT_ACCENT } from '@/lib/accent';
+import { environment } from '@/lib/environment';
 import './globals.css';
 
 const sourceSerif = Source_Serif_4({
@@ -35,6 +36,18 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       // Scripts set the saved theme and accent before React hydrates.
       suppressHydrationWarning
     >
+      <head>
+        {/* Opens the connection to the API while the page's scripts load, so
+          the first request for data doesn't wait for it. With credentials,
+          as the app's requests carry the session cookie. */}
+        {!environment.useMockData && (
+          <link
+            rel="preconnect"
+            href={new URL(environment.apiUrl).origin}
+            crossOrigin="use-credentials"
+          />
+        )}
+      </head>
       <body className="flex min-h-full flex-col">
         <script dangerouslySetInnerHTML={{ __html: accentScript }} />
         <StoreProvider>
