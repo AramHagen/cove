@@ -204,3 +204,6 @@ export interface UpdateConversationRequest {
 export interface RateMessageRequest {
   feedback: Feedback | null;
 }
+
+/** The session cookie's name: set by the API, read by the web app's server. */
+export const SESSION_COOKIE = 'cove_session';

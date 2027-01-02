@@ -3,17 +3,21 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signedIn } from '../../test/signed-in.js';
 import { app } from '../app.js';
-import { SESSION_COOKIE } from '../auth/sessions.js';
+import { SESSION_COOKIE } from '@cove/shared-types';
 import { SessionModel } from '../models/session.js';
 import { UserModel } from '../models/user.js';
 
 const { name, email, password } = DEMO_ACCOUNT;
 
-/** The Set-Cookie header for the session, if the response has one. */
-function sessionCookie(response: request.Response) {
+/** The Set-Cookie headers for the session. */
+function sessionCookies(response: request.Response) {
   const cookies = ([] as string[]).concat(response.headers['set-cookie'] ?? []);
-  return cookies.find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`));
+  return cookies.filter((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`));
 }
+
+/** The Set-Cookie header for the session on the whole site, if any. */
+const sessionCookie = (response: request.Response) =>
+  sessionCookies(response).find((cookie) => /; Path=\/(;|$)/.test(cookie));
 
 describe('signing in', () => {
   let client: ReturnType<typeof request.agent>;
@@ -42,7 +46,12 @@ describe('signing in', () => {
     const cookie = sessionCookie(response);
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Lax');
-    expect(cookie).toContain('Path=/api');
+    // The whole site: the web app's server reads it to render pages.
+    expect(cookie).toMatch(/; Path=\/;/);
+    // A cookie from before, on /api only, is cleared.
+    expect(sessionCookies(response)).toContainEqual(
+      expect.stringMatching(/Path=\/api;.*Expires=Thu, 01 Jan 1970/),
+    );
 
     const session = await client.get('/api/auth/session');
     expect(session.body).toEqual(response.body);
@@ -160,7 +169,12 @@ describe('signing out', () => {
     const response = await client.post('/api/auth/sign-out');
 
     expect(response.status).toBe(204);
-    expect(sessionCookie(response)).toMatch(/Expires=Thu, 01 Jan 1970/);
+    // Cleared on the whole site, and on /api where it used to be.
+    const cleared = sessionCookies(response);
+    expect(cleared).toHaveLength(2);
+    for (const cookie of cleared) {
+      expect(cookie).toMatch(/Expires=Thu, 01 Jan 1970/);
+    }
     expect(await SessionModel.countDocuments()).toBe(0);
     expect((await client.get('/api/auth/session')).status).toBe(401);
   });
