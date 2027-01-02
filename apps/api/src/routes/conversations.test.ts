@@ -7,6 +7,7 @@ import {
 } from '@cove/shared-types';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ConversationModel } from '../models/conversation.js';
+import { MessageModel } from '../models/message.js';
 import { type SignedInClient, signedIn } from '../../test/signed-in.js';
 
 let api: SignedInClient;
@@ -49,12 +50,18 @@ describe('conversations', () => {
       title: 'Private',
       topic: ConversationTopic.Billing,
     });
+    await MessageModel.create({
+      conversationId: theirs._id,
+      author: MessageAuthor.User,
+      text: 'My secret',
+    });
 
     const list = await conversationsList();
     const direct = await api.get(`/api/conversations/${theirs.id}/messages`);
 
     expect(list.map(({ title }) => title)).not.toContain('Private');
     expect(direct.status).toBe(404);
+    expect(direct.body).toEqual({ error: 'Conversation not found' });
   });
 
   it('returns a conversation’s messages, oldest first', async () => {
