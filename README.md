@@ -134,6 +134,27 @@ files are mocked.
 committed `apps/web/.env.development` and `.env.production` hold only public
 defaults.
 
+## Deploying
+
+Both apps run on [Vercel](https://vercel.com), as two projects from this
+repository:
+
+| Project | Root directory | Build | Environment variables |
+|---|---|---|---|
+| API | `apps/api` | `pnpm build` writes `.vercel/output`: the API bundled into one Node.js function | `MONGODB_URI`, `GROQ_API_KEY`, optional `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
+| Web | `apps/web` | Next.js, as Vercel detects it | `API_ORIGIN` (the API project's URL), optional `NEXT_PUBLIC_GOOGLE_CLIENT_ID` |
+
+- The browser only talks to the web project, which passes `/api` on to the
+  API project. Vercel passes on the visitor's address and replaces any the
+  visitor sent, so the default `TRUST_PROXY` is right there.
+- Set each project's root directory and Node.js 24 in its settings; the web
+  project's `vercel.json` says it's a Next.js app.
+- Vercel takes requests of up to 4.5 MB, so attachments are limited to 4 MB.
+- MongoDB Atlas must accept connections from anywhere (`0.0.0.0/0` under
+  Network Access), as Vercel's addresses change.
+- For Google sign-in, add the web project's address to the OAuth client's
+  authorised JavaScript origins.
+
 ## Checks
 
 ```sh

@@ -58,6 +58,12 @@ export function createApp(
   app.disable('x-powered-by');
   // Requests come through the web app, which says who sent them.
   app.set('trust proxy', config.trustProxy);
+  // Customers' data is never kept by a cache on the way, like the host's
+  // CDN; a route that may be cached, like a file, says so itself.
+  app.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/', (_req, res) => {

@@ -47,6 +47,12 @@ describe('the API', () => {
     await signIn('203.0.113.2').expect(401);
   });
 
+  it('asks caches on the way not to keep its answers', async () => {
+    const response = await api.get('/api/articles');
+
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
   it('answers unknown routes with 404 JSON', async () => {
     const response = await api.get('/api/nothing-here');
 
