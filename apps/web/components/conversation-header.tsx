@@ -8,6 +8,7 @@ import { KNOWLEDGE_BASE_ID } from '@/components/knowledge-base-panel';
 import { StatusBadge } from '@/components/status-badge';
 import { IconButton } from '@/components/ui/icon-button';
 import { Tooltip } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 const TOPICS: Record<ConversationTopic, string> = {
   [ConversationTopic.Billing]: 'Billing',
@@ -30,8 +31,18 @@ export function describeConversation({
   return `${TOPICS[topic]} · ${state}`;
 }
 
+type HeaderConversation = Pick<Conversation, 'title' | 'topic' | 'status'>;
+
+/** Fills the header's lines, unseen, while the conversation loads. */
+const LOADING: HeaderConversation = {
+  title: 'Loading',
+  topic: ConversationTopic.Account,
+  status: ConversationStatus.Open,
+};
+
 interface ConversationHeaderProps {
-  conversation: Pick<Conversation, 'title' | 'topic' | 'status'>;
+  /** Missing while it loads: the header keeps its size, so nothing moves. */
+  conversation?: HeaderConversation;
   /** Shows or hides the knowledge-base panel beside the thread. */
   knowledgeBase?: { hidden: boolean; onToggle: () => void };
   /** Phones: back to the conversation list. */
@@ -51,6 +62,9 @@ export function ConversationHeader({
   knowledgeBase,
   onBack,
 }: Readonly<ConversationHeaderProps>) {
+  const shown = conversation ?? LOADING;
+  // Hidden, and left out for screen readers, until there's something to say.
+  const pending = conversation ? undefined : 'invisible';
   return (
     <>
       <header className="flex shrink-0 items-center gap-2.5 border-b border-border bg-surface px-6 py-4 max-md:gap-1.5 max-md:px-2 max-md:py-2.5">
@@ -62,16 +76,16 @@ export function ConversationHeader({
             className="md:hidden"
           />
         )}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className={cn('flex min-w-0 flex-1 flex-col gap-0.5', pending)}>
           <h1 className="truncate text-label-medium text-text">
-            {conversation.title}
+            {shown.title}
           </h1>
           <p className="truncate text-body-xsmall text-text-muted">
-            {describeConversation(conversation)}
+            {describeConversation(shown)}
           </p>
         </div>
-        <span className="max-md:hidden">
-          <StatusBadge status={conversation.status} />
+        <span className={cn('max-md:hidden', pending)}>
+          <StatusBadge status={shown.status} />
         </span>
         {knowledgeBase && (
           <Tooltip
@@ -100,7 +114,9 @@ export function ConversationHeader({
         )}
       </header>
       <div className="shrink-0 border-b border-border bg-surface px-4 py-2 md:hidden">
-        <StatusBadge status={conversation.status} />
+        <span className={pending}>
+          <StatusBadge status={shown.status} />
+        </span>
       </div>
     </>
   );

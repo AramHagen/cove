@@ -46,14 +46,26 @@ export async function endSession(req: Request, res: Response) {
   res.clearCookie(SESSION_COOKIE, cookieOptions());
 }
 
-/** The signed-in user, or null when the session is missing or has expired. */
-export async function signedInUser(req: Request) {
+/** The request's session, or null when it's missing or has expired. */
+async function sessionOf(req: Request) {
   const token = tokenFrom(req);
   if (!token) return null;
-  const session = await SessionModel.findOne({
-    tokenHash: hashOf(token),
-    expiresAt: { $gt: new Date() },
-  }).lean();
-  if (!session) return null;
-  return UserModel.findById(session.userId).lean();
+  return SessionModel.findOne(
+    { tokenHash: hashOf(token), expiresAt: { $gt: new Date() } },
+    { userId: 1 },
+  ).lean();
+}
+
+/** The signed-in user, or null when the session is missing or has expired. */
+export async function signedInUser(req: Request) {
+  const session = await sessionOf(req);
+  return session && UserModel.findById(session.userId).lean();
+}
+
+/**
+ * Who is signed in, from the session alone. Routes that only need to know
+ * whose data to show use this, which saves looking up the user every time.
+ */
+export async function signedInUserId(req: Request) {
+  return (await sessionOf(req))?.userId.toString() ?? null;
 }

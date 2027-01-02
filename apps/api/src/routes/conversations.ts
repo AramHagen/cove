@@ -155,15 +155,16 @@ conversations.delete('/:id', async (req, res) => {
 });
 
 conversations.get('/:id/messages', async (req, res) => {
-  const conversation = await ownConversation(
-    res.locals.customerId,
-    req.params.id,
-  );
-  const messages = await MessageModel.find({
-    conversationId: conversation._id,
-  })
-    .sort({ createdAt: 1, _id: 1 })
-    .lean();
+  const id = idFrom(req.params.id);
+  if (!id) throw notFound('Conversation');
+  // Both at once, to wait for the database once; the messages are only sent
+  // if the conversation is the customer's.
+  const [, messages] = await Promise.all([
+    ownConversation(res.locals.customerId, id),
+    MessageModel.find({ conversationId: id })
+      .sort({ createdAt: 1, _id: 1 })
+      .lean(),
+  ]);
   res.json(messages.map(toMessage));
 });
 
@@ -191,18 +192,24 @@ conversations.post('/:id/reply', async (req, res) => {
     throw new HttpError(501, 'AI replies aren’t available yet');
   }
   const customerId = res.locals.customerId;
-  const conversation = await ownConversation(customerId, req.params.id);
-  const turns = await MessageModel.find(
-    { conversationId: conversation._id },
-    { author: 1, text: 1, attachments: 1 },
-  )
-    .sort({ createdAt: 1, _id: 1 })
-    .lean();
+  const id = idFrom(req.params.id);
+  if (!id) throw notFound('Conversation');
+  // All at once, so the reply starts after one wait for the database; the
+  // messages are only used if the conversation is the customer's.
+  const [conversation, turns, customer] = await Promise.all([
+    ownConversation(customerId, id),
+    MessageModel.find(
+      { conversationId: id },
+      { author: 1, text: 1, attachments: 1 },
+    )
+      .sort({ createdAt: 1, _id: 1 })
+      .lean(),
+    UserModel.findById(customerId, { name: 1 }).lean(),
+  ]);
   // One reply per message: the latest must be the customer's.
   if (turns.at(-1)?.author !== MessageAuthor.User) {
     throw badRequest('Nothing to reply to');
   }
-  const customer = await UserModel.findById(customerId, { name: 1 }).lean();
   await streamReply(res, {
     conversationId: conversation._id,
     turns: turns.map(({ author, text, attachments }) => ({
@@ -213,13 +220,16 @@ conversations.post('/:id/reply', async (req, res) => {
   });
 });
 
+/** Every article a topic suggests: only a few, so they're read all at once. */
+const SUGGESTED_IDS = [...new Set(Object.values(SUGGESTED).flat())];
+
 conversations.get('/:id/articles', async (req, res) => {
-  const conversation = await ownConversation(
-    res.locals.customerId,
-    req.params.id,
-  );
+  // Both at once, to wait for the database once.
+  const [conversation, articles] = await Promise.all([
+    ownConversation(res.locals.customerId, req.params.id),
+    ArticleModel.find({ _id: { $in: SUGGESTED_IDS } }).lean(),
+  ]);
   const ids = SUGGESTED[conversation.topic as ConversationTopic];
-  const articles = await ArticleModel.find({ _id: { $in: ids } }).lean();
   // In the order the topic lists them.
   res.json(
     ids.flatMap((id) => {
