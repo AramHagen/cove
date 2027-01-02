@@ -1,7 +1,7 @@
 'use client';
 
 import type { Attachment, Feedback, Message } from '@cove/shared-types';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useHydrated } from '@/hooks/use-hydrated';
 import {
   replyCancelled,
@@ -14,7 +14,7 @@ import {
   streamingReplyId,
 } from '@/lib/store/cove-api';
 import { startReply, stopReply } from '@/lib/store/replies';
-import { useAppDispatch, useAppSelector } from '@/lib/store/store';
+import { useAppDispatch, useAppSelector, useAppStore } from '@/lib/store/store';
 
 /** A message as the thread shows it. */
 export type ThreadEntry = Message & {
@@ -31,20 +31,50 @@ const NONE: ThreadEntry[] = [];
  * Sending saves the message, then the AI's reply streams in.
  * `replyInProgress` is true from sending until the reply has finished, failed
  * or been stopped. If it failed, `replyError` says why until `retryReply`.
+ *
+ * `serverMessages` are the messages the server loaded for the page. They go
+ * in the cache before anything reads it, on the server and again in the
+ * browser, so both render them and the browser doesn't ask for them again.
  */
-export function useConversation(conversationId: string) {
+export function useConversation(
+  conversationId: string,
+  serverMessages?: readonly Message[] | null,
+) {
   const hydrated = useHydrated();
+  const store = useAppStore();
+  // Before the messages query below subscribes (in an effect, which runs
+  // after this), so it finds them cached and doesn't fetch them. Only into an
+  // empty cache: what's there may be newer, e.g. a reply still streaming in.
+  useLayoutEffect(() => {
+    if (!serverMessages) return;
+    const cached = coveApi.endpoints.getMessages.select(conversationId)(
+      store.getState(),
+    ).data;
+    if (cached) return;
+    store.dispatch(
+      coveApi.util.upsertQueryEntries([
+        {
+          endpointName: 'getMessages',
+          arg: conversationId,
+          value: [...serverMessages],
+        },
+      ]),
+    );
+  }, [conversationId, serverMessages, store]);
+  // Messages the server rendered show straight away, as they did there.
+  const showMessages = hydrated || Boolean(serverMessages);
   const { conversation } = coveApi.useGetConversationsQuery(undefined, {
     selectFromResult: ({ data }) => ({
       conversation: data?.find(({ id }) => id === conversationId),
     }),
   });
   const {
-    data = NONE,
+    data: loaded,
     isLoading,
     isError,
     refetch,
   } = coveApi.useGetMessagesQuery(conversationId);
+  const data = loaded ?? serverMessages ?? NONE;
   const [sendMessage] = coveApi.useSendMessageMutation();
   const [rateMessage] = coveApi.useRateMessageMutation();
   const replyInProgress = useAppSelector((state) =>
@@ -105,8 +135,8 @@ export function useConversation(conversationId: string) {
 
   return {
     conversation: hydrated ? conversation : undefined,
-    messages: hydrated ? messages : NONE,
-    isLoading: !hydrated || isLoading,
+    messages: showMessages ? messages : NONE,
+    isLoading: !showMessages || (isLoading && !serverMessages),
     isError: hydrated && isError,
     retry: refetch,
     replyInProgress,

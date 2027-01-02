@@ -120,7 +120,8 @@ export interface Attachment {
 /** What can be attached: checked in the browser and again by the API. */
 export const ATTACHMENT_LIMITS = {
   maxFiles: 5,
-  maxBytes: 10 * 1024 * 1024,
+  // Vercel takes requests of up to 4.5 MB, the upload's form included.
+  maxBytes: 4 * 1024 * 1024,
   types: [
     'image/png',
     'image/jpeg',
@@ -204,3 +205,6 @@ export interface UpdateConversationRequest {
 export interface RateMessageRequest {
   feedback: Feedback | null;
 }
+
+/** The session cookie's name: set by the API, read by the web app's server. */
+export const SESSION_COOKIE = 'cove_session';

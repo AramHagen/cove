@@ -37,20 +37,33 @@ function MessageScroller({
   );
 }
 
+/**
+ * Scrolls the messages the server sent to the newest one before they're
+ * first shown, so they show at once in the right place instead of waiting
+ * for the app's scripts. React streams them in hidden, then moves them into
+ * place, so this waits, a frame at a time (for up to a second), until the
+ * list has a height. Only runs from the server's HTML: a script React adds
+ * later doesn't run, and React scrolls it then itself.
+ */
+const SCROLL_TO_LATEST = `(function(v){var n=0;(function s(){if(!v)return;if(v.clientHeight)v.scrollTop=v.scrollHeight;else if(n++<60)requestAnimationFrame(s)})()})(document.currentScript.previousElementSibling)`;
+
 /** The scrolling area: a labeled region (named "Messages" by default). */
 function MessageScrollerViewport({
   className,
   ...props
 }: ComponentProps<typeof MessageScrollerPrimitive.Viewport>) {
   return (
-    <MessageScrollerPrimitive.Viewport
-      data-slot="message-scroller-viewport"
-      className={cn(
-        'size-full min-h-0 min-w-0 scroll-fade-b [scrollbar-width:thin] [scrollbar-gutter:stable] overflow-y-auto overscroll-contain outline-none focus-visible:shadow-focus data-pending-scroll:invisible',
-        className,
-      )}
-      {...props}
-    />
+    <>
+      <MessageScrollerPrimitive.Viewport
+        data-slot="message-scroller-viewport"
+        className={cn(
+          'size-full min-h-0 min-w-0 scroll-fade-b [scrollbar-width:thin] [scrollbar-gutter:stable] overflow-y-auto overscroll-contain outline-none focus-visible:shadow-focus',
+          className,
+        )}
+        {...props}
+      />
+      <script dangerouslySetInnerHTML={{ __html: SCROLL_TO_LATEST }} />
+    </>
   );
 }
 

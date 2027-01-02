@@ -1,10 +1,14 @@
 /** Settings from the environment (apps/api/.env in development). */
 const port = Number(process.env.PORT ?? 4000);
 
+/** TRUST_PROXY as Express takes it: a number of hops, or named addresses. */
+export function trustProxy(value: string | undefined): number | string {
+  if (!value) return 'loopback';
+  return /^\d+$/.test(value) ? Number(value) : value;
+}
+
 export const config = {
   port,
-  /** Where browsers reach this API; links to attachments start with it. */
-  publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}`,
   /** The database, e.g. a MongoDB Atlas connection string. */
   mongodbUri: process.env.MONGODB_URI ?? '',
   /** Google sign-in's OAuth client, from Google Cloud Console. */
@@ -20,11 +24,12 @@ export const config = {
   groqVisionModel: process.env.GROQ_VISION_MODEL ?? 'qwen/qwen3.8-27b',
   /** Session cookies only travel over HTTPS in production. */
   secureCookies: process.env.NODE_ENV === 'production',
-  /** Where the web app runs; only it may call the API from a browser. */
-  webOrigins: (
-    process.env.WEB_ORIGINS ?? 'http://localhost:3000,http://localhost:3001'
-  )
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  /**
+   * Which proxies in front of the API to believe about who a request is
+   * from (Express's "trust proxy"): the web app passes requests on, and
+   * rate limits count per customer's address, not the web server's. By
+   * default only a proxy on this machine; a number is how many hops to trust,
+   * e.g. 2 for the web app's host and this API's host.
+   */
+  trustProxy: trustProxy(process.env.TRUST_PROXY),
 };

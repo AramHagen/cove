@@ -58,7 +58,7 @@ describe('messages with attachments', () => {
     );
     expect(saved.body).toEqual([message]);
     // The file opens from the message.
-    await api.get(new URL(file.url).pathname).expect(200);
+    await api.get(file.url).expect(200);
   });
 
   it('sends text with files, in the order they were attached', async () => {

@@ -4,7 +4,6 @@ import type {
   Conversation,
   Message,
 } from '@cove/shared-types';
-import { config } from './config.js';
 
 // Database documents as the API returns them: string ids and ISO dates, in
 // the shapes of @cove/shared-types.
@@ -44,7 +43,8 @@ export const toAttachment = (doc: AttachmentFields): Attachment => {
     name: doc.name,
     type: doc.type,
     size: doc.size,
-    url: `${config.publicUrl}/api/attachments/${id}`,
+    // On the web app's own site, which passes /api on to this API.
+    url: `/api/attachments/${id}`,
   };
 };
 

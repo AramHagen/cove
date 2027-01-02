@@ -226,7 +226,7 @@ export function createHandlers(
         return failure('Attach an image, a PDF or a text file', 415);
       }
       if (file.size > ATTACHMENT_LIMITS.maxBytes) {
-        return failure('Files can be up to 10 MB', 413);
+        return failure('Files can be up to 4 MB', 413);
       }
       const attachment: Attachment = {
         id: id('attachment'),

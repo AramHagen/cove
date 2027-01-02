@@ -12,8 +12,11 @@ conversation.
     │
     ▼
   apps/web ─────────────── Next.js 16, React 19, Redux Toolkit + RTK Query
-    │  fetch, with a session cookie
+    │  fetch /api, with a session cookie
     │  (or MSW answers in the browser, with mock data)
+    ▼
+  apps/web passes /api on ─ a rewrite in next.config.ts
+    │
     ▼
   apps/api ─────────────── Express 5, Mongoose 9
     │               │
@@ -28,7 +31,9 @@ conversation.
   articles, the session) goes through RTK Query. Client-only state (theme,
   sidebar, drafts) lives in Redux slices. Components only take props; hooks in
   `hooks/` are the only place that talks to the store.
-- **apps/api** is a JSON API under `/api`. It signs customers in with a
+- **apps/api** is a JSON API under `/api`. The browser never calls it
+  directly: it calls the web app's own `/api`, which passes requests on, so
+  the session cookie stays on one site and the API needs no CORS. It signs customers in with a
   password or Google, stores conversations and attachments in MongoDB, and
   asks Groq for replies, which it streams back and saves.
 - **packages/shared-types** holds the types both apps use, so the web app and
@@ -121,11 +126,34 @@ files are mocked.
    pnpm dev
    ```
 
-   The web app is at http://localhost:3000 and the API at http://localhost:4000.
+   Open http://localhost:3000. The web app passes `/api` requests on to the
+   API at http://localhost:4000 (set `API_ORIGIN` when the API runs
+   elsewhere).
 
 `.env` and `.env.local` are not committed, so keys stay on your machine. The
 committed `apps/web/.env.development` and `.env.production` hold only public
 defaults.
+
+## Deploying
+
+Both apps run on [Vercel](https://vercel.com), as two projects from this
+repository:
+
+| Project | Root directory | Build | Environment variables |
+|---|---|---|---|
+| API | `apps/api` | `pnpm build` writes `.vercel/output`: the API bundled into one Node.js function | `MONGODB_URI`, `GROQ_API_KEY`, optional `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` |
+| Web | `apps/web` | Next.js, as Vercel detects it | `API_ORIGIN` (the API project's URL), optional `NEXT_PUBLIC_GOOGLE_CLIENT_ID` |
+
+- The browser only talks to the web project, which passes `/api` on to the
+  API project. Vercel passes on the visitor's address and replaces any the
+  visitor sent, so the default `TRUST_PROXY` is right there.
+- Set each project's root directory and Node.js 24 in its settings; the web
+  project's `vercel.json` says it's a Next.js app.
+- Vercel takes requests of up to 4.5 MB, so attachments are limited to 4 MB.
+- MongoDB Atlas must accept connections from anywhere (`0.0.0.0/0` under
+  Network Access), as Vercel's addresses change.
+- For Google sign-in, add the web project's address to the OAuth client's
+  authorised JavaScript origins.
 
 ## Checks
 

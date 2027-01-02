@@ -174,7 +174,12 @@ describe('POST /api/conversations/:id/reply', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(DEMO_ACCOUNT),
     });
-    const cookie = signIn.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+    // The cookie set, not the one that clears its old path.
+    const cookie =
+      signIn.headers
+        .getSetCookie()
+        .find((header) => !header.includes('Expires=Thu, 01 Jan 1970'))
+        ?.split(';')[0] ?? '';
 
     const stop = new AbortController();
     const response = await fetch(

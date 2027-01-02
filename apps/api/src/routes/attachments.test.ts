@@ -46,10 +46,10 @@ describe('attachments', () => {
       name: 'screenshot.png',
       type: 'image/png',
       size: PNG.length,
-      url: `http://localhost:4000/api/attachments/${id}`,
+      url: `/api/attachments/${id}`,
     });
 
-    const served = await api.get(new URL(url).pathname).buffer(true);
+    const served = await api.get(url).buffer(true);
     expect(served.status).toBe(200);
     expect(Buffer.from(served.body)).toEqual(PNG);
     expect(served.headers).toMatchObject({
@@ -93,7 +93,7 @@ describe('attachments', () => {
       'text/plain',
     );
     expect(huge.status).toBe(413);
-    expect(huge.body).toEqual({ error: 'Files can be up to 10 MB' });
+    expect(huge.body).toEqual({ error: 'Files can be up to 4 MB' });
     expect(await files().countDocuments()).toBe(0);
   });
 
